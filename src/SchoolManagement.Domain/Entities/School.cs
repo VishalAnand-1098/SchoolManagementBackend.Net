@@ -1,0 +1,18 @@
+using SchoolManagement.Domain.Common;
+using SchoolManagement.Domain.Enums;
+
+namespace SchoolManagement.Domain.Entities;
+
+public class School : BaseEntity
+{
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string District { get; set; } = string.Empty;
+    public string State { get; set; } = string.Empty;
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
+    public EntityStatus Status { get; set; } = EntityStatus.Active;
+
+    public ICollection<Student> Students { get; set; } = [];
+}

@@ -1,0 +1,59 @@
+## bin and obj folders
+bin/
+obj/
+out/
+
+## User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+## Visual Studio
+.vs/
+*.ncrunch*
+_ReSharper*/
+*.DotSettings.user
+
+## Rider
+.idea/
+
+## NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## EF Core
+# Keep migrations in source control
+
+## Secrets
+appsettings.*.local.json
+secrets.json
+*.pfx
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Logs
+*.log
+
+## Publish
+publish/

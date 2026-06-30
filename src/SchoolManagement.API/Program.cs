@@ -1,0 +1,141 @@
+using Microsoft.OpenApi.Models;
+using SchoolManagement.API.Extensions;
+using SchoolManagement.API.Middleware;
+using SchoolManagement.Business;
+using SchoolManagement.Data;
+using SchoolManagement.Repository;
+using Serilog;
+
+namespace SchoolManagement.API;
+
+public class Program
+{
+    public static async Task Main(string[] args)
+    {
+        Log.Logger = new LoggerConfiguration()
+            .WriteTo.Console()
+            .CreateBootstrapLogger();
+
+        try
+        {
+            var builder = WebApplication.CreateBuilder(args);
+
+            builder.Host.UseSerilog((context, services, configuration) =>
+                configuration
+                    .ReadFrom.Configuration(context.Configuration)
+                    .ReadFrom.Services(services)
+                    .Enrich.FromLogContext()
+                    .WriteTo.Console());
+
+            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Database connection string is missing.");
+
+            builder.Services.AddDataLayer(connectionString);
+            builder.Services.AddRepositoryLayer();
+            builder.Services.AddBusinessLayer(builder.Configuration);
+            builder.Services.AddJwtAuthentication(builder.Configuration);
+
+            builder.Services.AddControllers();
+
+            builder.Services.AddEndpointsApiExplorer();
+
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "School Management API",
+                    Version = "v1",
+                    Description = "Open Schooling Management System - ASP.NET Core 9 Web API"
+                });
+
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "Bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Enter JWT token as: Bearer {token}"
+                });
+
+                options.AddSecurityRequirement(new OpenApiSecurityRequirement
+                {
+                    {
+                        new OpenApiSecurityScheme
+                        {
+                            Reference = new OpenApiReference
+                            {
+                                Type = ReferenceType.SecurityScheme,
+                                Id = "Bearer"
+                            }
+                        },
+                        Array.Empty<string>()
+                    }
+                });
+            });
+
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("FrontendPolicy", policy =>
+                {
+                    policy.WithOrigins(
+                            builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
+                            ?? new[] { "http://localhost:4200" })
+                        .AllowAnyHeader()
+                        .AllowAnyMethod()
+                        .AllowCredentials();
+                });
+            });
+
+            var app = builder.Build();
+
+            Console.WriteLine("------------------------------------------");
+            Console.WriteLine($"Environment : {app.Environment.EnvironmentName}");
+            Console.WriteLine("------------------------------------------");
+
+            await DbInitializer.SeedAsync(app.Services);
+
+            app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+            app.UseSerilogRequestLogging();
+
+            // Always enable Swagger
+            app.UseSwagger();
+
+            app.UseSwaggerUI(c =>
+            {
+                c.SwaggerEndpoint("/swagger/v1/swagger.json", "School Management API V1");
+                c.RoutePrefix = "swagger";
+            });
+
+            app.UseHttpsRedirection();
+
+            app.UseCors("FrontendPolicy");
+
+            app.UseAuthentication();
+
+            app.UseAuthorization();
+
+            app.MapControllers();
+
+            app.Lifetime.ApplicationStarted.Register(() =>
+            {
+                Console.WriteLine("------------------------------------------");
+                Console.WriteLine("Application Started Successfully");
+                Console.WriteLine("Swagger URL:");
+                Console.WriteLine("http://localhost:5070/swagger");
+                Console.WriteLine("------------------------------------------");
+            });
+
+            await app.RunAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Application terminated unexpectedly.");
+        }
+        finally
+        {
+            await Log.CloseAndFlushAsync();
+        }
+    }
+}
