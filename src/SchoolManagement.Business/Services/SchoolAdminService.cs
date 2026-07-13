@@ -28,17 +28,33 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
 
     public async Task<IReadOnlyList<SchoolDto>> GetSchoolsAsync(CancellationToken cancellationToken = default)
     {
-        var items = await unitOfWork.Repository<School>().Query()
+        // Do not select LogoUrl here — base64 logos are large and slowed every admin page.
+        return await unitOfWork.Repository<School>().Query()
             .OrderBy(s => s.Name)
+            .Select(s => new SchoolDto
+            {
+                Id = s.Id,
+                Name = s.Name,
+                Code = s.Code,
+                Address = s.Address,
+                District = s.District,
+                State = s.State,
+                ContactPhone = s.ContactPhone,
+                ContactEmail = s.ContactEmail,
+                LogoUrl = null,
+                HasLogo = s.LogoUrl != null && s.LogoUrl != "",
+                Status = s.Status
+            })
             .ToListAsync(cancellationToken);
-        return mapper.Map<List<SchoolDto>>(items);
     }
 
     public async Task<SchoolDto> GetSchoolByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var entity = await unitOfWork.Repository<School>().GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException("School not found.");
-        return mapper.Map<SchoolDto>(entity);
+        var dto = mapper.Map<SchoolDto>(entity);
+        dto.HasLogo = !string.IsNullOrEmpty(entity.LogoUrl);
+        return dto;
     }
 
     public async Task<SchoolDto> CreateSchoolAsync(CreateUpdateSchoolDto dto, CancellationToken cancellationToken = default)
@@ -206,17 +222,41 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
     public async Task<PagedResult<StudentDto>> GetStudentsAsync(
         PaginationParams pagination, StudentFilterParams filter, CancellationToken cancellationToken = default)
     {
-        var query = BuildStudentQuery(filter);
+        var query = ApplyStudentFilters(unitOfWork.Repository<Student>().Query(), filter);
         var total = await query.CountAsync(cancellationToken);
         var items = await query
             .OrderBy(s => s.FullName)
             .Skip((pagination.PageNumber - 1) * pagination.PageSize)
             .Take(pagination.PageSize)
+            .Select(s => new StudentDto
+            {
+                Id = s.Id,
+                EnrollmentNo = s.EnrollmentNo,
+                FullName = s.FullName,
+                FatherName = s.FatherName,
+                MotherName = s.MotherName,
+                DateOfBirth = s.DateOfBirth,
+                Gender = s.Gender,
+                Nationality = s.Nationality,
+                PhotoUrl = null,
+                HasPhoto = s.PhotoUrl != null && s.PhotoUrl != "",
+                SchoolId = s.SchoolId,
+                SchoolName = s.School.Name,
+                ClassId = s.ClassId,
+                ClassName = s.Class.Name,
+                SessionId = s.SessionId,
+                SessionName = s.Session.Name,
+                Status = s.Status,
+                HasAdmitCard = s.AdmitCard != null,
+                AdmitCardPublished = s.AdmitCard != null && s.AdmitCard.IsPublished,
+                HasResult = s.ExamResult != null,
+                ResultPublished = s.ExamResult != null && s.ExamResult.IsPublished
+            })
             .ToListAsync(cancellationToken);
 
         return new PagedResult<StudentDto>
         {
-            Items = items.Select(MapStudent).ToList(),
+            Items = items,
             PageNumber = pagination.PageNumber,
             PageSize = pagination.PageSize,
             TotalCount = total
@@ -228,7 +268,9 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         var student = await BuildStudentQuery(new StudentFilterParams())
             .FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
             ?? throw new NotFoundException("Student not found.");
-        return MapStudent(student);
+        var dto = MapStudent(student);
+        dto.PhotoUrl = student.PhotoUrl;
+        return dto;
     }
 
     public async Task<StudentDto> CreateStudentAsync(CreateUpdateStudentDto dto, CancellationToken cancellationToken = default)
@@ -267,8 +309,51 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
     public async Task<IReadOnlyList<AdmitCardDto>> GetAdmitCardsAsync(
         StudentFilterParams filter, CancellationToken cancellationToken = default)
     {
-        var students = await BuildStudentQuery(filter).ToListAsync(cancellationToken);
-        return students.Select(MapAdmitCard).ToList();
+        var query = ApplyStudentFilters(unitOfWork.Repository<Student>().Query(), filter);
+
+        var rows = await query
+            .OrderBy(s => s.FullName)
+            .Select(s => new
+            {
+                s.ClassId,
+                Card = new AdmitCardDto
+                {
+                    Id = s.AdmitCard != null ? s.AdmitCard.Id : Guid.Empty,
+                    StudentId = s.Id,
+                    SchoolId = s.SchoolId,
+                    EnrollmentNo = s.EnrollmentNo,
+                    StudentName = s.FullName,
+                    FatherName = s.FatherName,
+                    MotherName = s.MotherName,
+                    DateOfBirth = s.DateOfBirth,
+                    Gender = s.Gender,
+                    PhotoUrl = null,
+                    SchoolName = s.School.Name,
+                    SchoolCode = s.School.Code,
+                    SchoolLogoUrl = null,
+                    ClassName = s.Class.Name,
+                    SessionName = s.Session.Name,
+                    HallTicketNo = s.AdmitCard != null ? s.AdmitCard.HallTicketNo : null,
+                    ExamCenter = s.AdmitCard != null ? s.AdmitCard.ExamCenter : null,
+                    ExamCenterCode = s.AdmitCard != null ? s.AdmitCard.ExamCenterCode : null,
+                    ExamCenterAddress = s.AdmitCard != null ? s.AdmitCard.ExamCenterAddress : null,
+                    ExamDate = s.AdmitCard != null ? s.AdmitCard.ExamDate : null,
+                    Instructions = s.AdmitCard != null ? s.AdmitCard.Instructions : null,
+                    IsPublished = s.AdmitCard != null && s.AdmitCard.IsPublished,
+                    PublishedDate = s.AdmitCard != null ? s.AdmitCard.PublishedDate : null
+                }
+            })
+            .ToListAsync(cancellationToken);
+
+        var subjectsByClass = await LoadSubjectsByClassAsync(
+            rows.Select(r => r.ClassId).Distinct().ToList(), cancellationToken);
+
+        foreach (var row in rows)
+        {
+            row.Card.Subjects = subjectsByClass.TryGetValue(row.ClassId, out var subjects) ? subjects : [];
+        }
+
+        return rows.Select(r => r.Card).ToList();
     }
 
     public async Task<AdmitCardDto> UpsertAdmitCardAsync(CreateUpdateAdmitCardDto dto, CancellationToken cancellationToken = default)
@@ -277,24 +362,34 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
             .FirstOrDefaultAsync(s => s.Id == dto.StudentId, cancellationToken)
             ?? throw new NotFoundException("Student not found.");
 
+        if (!string.IsNullOrWhiteSpace(dto.PhotoUrl))
+        {
+            student.PhotoUrl = dto.PhotoUrl;
+            unitOfWork.Repository<Student>().Update(student);
+        }
+
         var existing = await unitOfWork.Repository<AdmitCard>().Query()
             .FirstOrDefaultAsync(a => a.StudentId == dto.StudentId, cancellationToken);
 
         if (existing is null)
         {
             existing = mapper.Map<AdmitCard>(dto);
+            existing.StudentId = dto.StudentId;
             existing.SessionId = student.SessionId;
             await unitOfWork.Repository<AdmitCard>().AddAsync(existing, cancellationToken);
         }
         else
         {
             mapper.Map(dto, existing);
+            existing.StudentId = dto.StudentId;
             unitOfWork.Repository<AdmitCard>().Update(existing);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         student.AdmitCard = existing;
-        return MapAdmitCard(student);
+
+        var subjectsByClass = await LoadSubjectsByClassAsync([student.ClassId], cancellationToken);
+        return MapAdmitCard(student, subjectsByClass);
     }
 
     public async Task PublishAdmitCardAsync(Guid studentId, CancellationToken cancellationToken = default)
@@ -322,24 +417,80 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
     public async Task<IReadOnlyList<ExamResultDto>> GetExamResultsAsync(
         StudentFilterParams filter, CancellationToken cancellationToken = default)
     {
-        var students = await BuildStudentQuery(filter).ToListAsync(cancellationToken);
-        var results = new List<ExamResultDto>();
-        foreach (var student in students)
-        {
-            if (student.ExamResult is not null)
-                results.Add(await MapExamResultAsync(student.ExamResult, cancellationToken));
-            else
-                results.Add(new ExamResultDto
+        var query = ApplyStudentFilters(unitOfWork.Repository<Student>().Query(), filter);
+
+        var rows = await query
+            .OrderBy(s => s.FullName)
+            .Select(s => new
+            {
+                ResultId = s.ExamResult != null ? s.ExamResult.Id : (Guid?)null,
+                Dto = new ExamResultDto
                 {
-                    StudentId = student.Id,
-                    EnrollmentNo = student.EnrollmentNo,
-                    StudentName = student.FullName,
-                    SchoolName = student.School.Name,
-                    ClassName = student.Class.Name,
-                    SessionName = student.Session.Name
-                });
+                    Id = s.ExamResult != null ? s.ExamResult.Id : Guid.Empty,
+                    StudentId = s.Id,
+                    SchoolId = s.SchoolId,
+                    EnrollmentNo = s.EnrollmentNo,
+                    StudentName = s.FullName,
+                    FatherName = s.FatherName,
+                    MotherName = s.MotherName,
+                    DateOfBirth = s.DateOfBirth,
+                    Gender = s.Gender,
+                    Nationality = s.Nationality ?? "INDIAN",
+                    PhotoUrl = null,
+                    SchoolName = s.School.Name,
+                    SchoolCode = s.School.Code,
+                    SchoolLogoUrl = null,
+                    ClassName = s.Class.Name,
+                    SessionName = s.Session.Name,
+                    HallTicketNo = s.AdmitCard != null ? s.AdmitCard.HallTicketNo : null,
+                    ExamCenterCode = s.AdmitCard != null ? s.AdmitCard.ExamCenterCode : s.School.Code,
+                    ExamDate = s.AdmitCard != null ? s.AdmitCard.ExamDate : null,
+                    TotalMarks = s.ExamResult != null ? s.ExamResult.TotalMarks : 0,
+                    ObtainedMarks = s.ExamResult != null ? s.ExamResult.ObtainedMarks : 0,
+                    Percentage = s.ExamResult != null ? s.ExamResult.Percentage : 0,
+                    Division = s.ExamResult != null ? s.ExamResult.Division : null,
+                    ResultStatus = s.ExamResult != null ? s.ExamResult.ResultStatus : "",
+                    IsPublished = s.ExamResult != null && s.ExamResult.IsPublished,
+                    PublishedDate = s.ExamResult != null ? s.ExamResult.PublishedDate : null
+                }
+            })
+            .ToListAsync(cancellationToken);
+
+        var resultIds = rows.Where(r => r.ResultId.HasValue).Select(r => r.ResultId!.Value).ToList();
+        var linesByResult = new Dictionary<Guid, List<ResultSubjectDto>>();
+        if (resultIds.Count > 0)
+        {
+            var lines = await unitOfWork.Repository<ResultSubject>().Query()
+                .Where(rs => resultIds.Contains(rs.ExamResultId))
+                .Select(rs => new
+                {
+                    rs.ExamResultId,
+                    Line = new ResultSubjectDto
+                    {
+                        SubjectId = rs.SubjectId,
+                        SubjectName = rs.Subject.Name,
+                        SubjectCode = rs.Subject.Code,
+                        MaxMarks = rs.MaxMarks,
+                        TheoryMarks = rs.TheoryMarks,
+                        PracticalMarks = rs.PracticalMarks,
+                        ObtainedMarks = rs.ObtainedMarks,
+                        Grade = rs.Grade
+                    }
+                })
+                .ToListAsync(cancellationToken);
+
+            linesByResult = lines
+                .GroupBy(x => x.ExamResultId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Line).ToList());
         }
-        return results;
+
+        foreach (var row in rows)
+        {
+            if (row.ResultId.HasValue && linesByResult.TryGetValue(row.ResultId.Value, out var subjects))
+                row.Dto.Subjects = subjects;
+        }
+
+        return rows.Select(r => r.Dto).ToList();
     }
 
     public async Task<ExamResultDto> UpsertExamResultAsync(CreateUpdateExamResultDto dto, CancellationToken cancellationToken = default)
@@ -383,14 +534,26 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         {
             var subject = classSubjects.FirstOrDefault(s => s.Id == input.SubjectId)
                 ?? throw new NotFoundException($"Subject {input.SubjectId} not found for this class.");
+
+            var theory = input.TheoryMarks;
+            var practical = input.PracticalMarks;
+            var lineTotal = (theory ?? 0) + (practical ?? 0);
+            if (lineTotal <= 0 && input.ObtainedMarks > 0)
+            {
+                theory = input.ObtainedMarks;
+                lineTotal = input.ObtainedMarks;
+            }
+
             total += subject.MaxMarks;
-            obtained += input.ObtainedMarks;
+            obtained += lineTotal;
             var line = new ResultSubject
             {
                 ExamResultId = existing.Id,
                 SubjectId = subject.Id,
                 MaxMarks = subject.MaxMarks,
-                ObtainedMarks = input.ObtainedMarks,
+                TheoryMarks = theory,
+                PracticalMarks = practical,
+                ObtainedMarks = lineTotal,
                 Grade = input.Grade
             };
             await unitOfWork.Repository<ResultSubject>().AddAsync(line, cancellationToken);
@@ -532,7 +695,8 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
 
         if (student?.AdmitCard is null) return null;
 
-        return MapPublicAdmitCard(student);
+        var subjectsByClass = await LoadSubjectsByClassAsync([student.ClassId], cancellationToken);
+        return MapPublicAdmitCard(student, subjectsByClass);
     }
 
     public async Task<PublicExamResultDto?> LookupExamResultAsync(
@@ -542,6 +706,7 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
             .Include(s => s.School)
             .Include(s => s.Class)
             .Include(s => s.Session)
+            .Include(s => s.AdmitCard)
             .Include(s => s.ExamResult)!.ThenInclude(r => r!.Subjects).ThenInclude(rs => rs.Subject)
             .Where(s =>
                 s.EnrollmentNo == enrollmentNo &&
@@ -561,9 +726,20 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         {
             EnrollmentNo = student.EnrollmentNo,
             StudentName = student.FullName,
+            FatherName = student.FatherName,
+            MotherName = student.MotherName,
+            DateOfBirth = student.DateOfBirth,
+            Gender = student.Gender,
+            Nationality = string.IsNullOrWhiteSpace(student.Nationality) ? "INDIAN" : student.Nationality,
+            PhotoUrl = student.PhotoUrl,
             SchoolName = student.School.Name,
+            SchoolCode = student.School.Code,
+            SchoolLogoUrl = student.School.LogoUrl,
             ClassName = student.Class.Name,
             SessionName = student.Session.Name,
+            HallTicketNo = student.AdmitCard?.HallTicketNo,
+            ExamCenterCode = student.AdmitCard?.ExamCenterCode ?? student.School.Code,
+            ExamDate = student.AdmitCard?.ExamDate,
             TotalMarks = result.TotalMarks,
             ObtainedMarks = result.ObtainedMarks,
             Percentage = result.Percentage,
@@ -575,6 +751,8 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
                 SubjectName = rs.Subject.Name,
                 SubjectCode = rs.Subject.Code,
                 MaxMarks = rs.MaxMarks,
+                TheoryMarks = rs.TheoryMarks,
+                PracticalMarks = rs.PracticalMarks,
                 ObtainedMarks = rs.ObtainedMarks,
                 Grade = rs.Grade
             }).ToList()
@@ -606,16 +784,8 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
             .ToListAsync(cancellationToken);
     }
 
-    private IQueryable<Student> BuildStudentQuery(StudentFilterParams filter)
+    private IQueryable<Student> ApplyStudentFilters(IQueryable<Student> query, StudentFilterParams filter)
     {
-        var query = unitOfWork.Repository<Student>().Query()
-            .Include(s => s.School)
-            .Include(s => s.Class)
-            .Include(s => s.Session)
-            .Include(s => s.AdmitCard)
-            .Include(s => s.ExamResult)
-            .AsQueryable();
-
         if (filter.SchoolId.HasValue)
             query = query.Where(s => s.SchoolId == filter.SchoolId.Value);
         if (filter.ClassId.HasValue)
@@ -629,8 +799,20 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
                 s.FullName.ToLower().Contains(term) ||
                 s.EnrollmentNo.ToLower().Contains(term));
         }
-
         return query;
+    }
+
+    private IQueryable<Student> BuildStudentQuery(StudentFilterParams filter)
+    {
+        var query = unitOfWork.Repository<Student>().Query()
+            .Include(s => s.School)
+            .Include(s => s.Class)
+            .Include(s => s.Session)
+            .Include(s => s.AdmitCard)
+            .Include(s => s.ExamResult)
+            .AsQueryable();
+
+        return ApplyStudentFilters(query, filter);
     }
 
     private static StudentDto MapStudent(Student s) => new()
@@ -642,7 +824,9 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         MotherName = s.MotherName,
         DateOfBirth = s.DateOfBirth,
         Gender = s.Gender,
-        PhotoUrl = s.PhotoUrl,
+        Nationality = s.Nationality,
+        PhotoUrl = null,
+        HasPhoto = !string.IsNullOrWhiteSpace(s.PhotoUrl),
         SchoolId = s.SchoolId,
         SchoolName = s.School.Name,
         ClassId = s.ClassId,
@@ -656,23 +840,117 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         ResultPublished = s.ExamResult?.IsPublished ?? false
     };
 
-    private static AdmitCardDto MapAdmitCard(Student s) => new()
+    private async Task<Dictionary<Guid, List<AdmitCardSubjectDto>>> LoadSubjectsByClassAsync(
+        IReadOnlyList<Guid> classIds, CancellationToken cancellationToken)
+    {
+        if (classIds.Count == 0)
+            return new Dictionary<Guid, List<AdmitCardSubjectDto>>();
+
+        var subjects = await unitOfWork.Repository<Subject>().Query()
+            .Where(s => classIds.Contains(s.ClassId) && s.Status == EntityStatus.Active)
+            .OrderBy(s => s.Name)
+            .ToListAsync(cancellationToken);
+
+        return subjects
+            .GroupBy(s => s.ClassId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(s => new AdmitCardSubjectDto { Name = s.Name, Code = s.Code }).ToList());
+    }
+
+    private static AdmitCardDto MapAdmitCard(
+        Student s, IReadOnlyDictionary<Guid, List<AdmitCardSubjectDto>> subjectsByClass) => new()
     {
         Id = s.AdmitCard?.Id ?? Guid.Empty,
         StudentId = s.Id,
+        SchoolId = s.SchoolId,
         EnrollmentNo = s.EnrollmentNo,
         StudentName = s.FullName,
+        FatherName = s.FatherName,
+        MotherName = s.MotherName,
+        DateOfBirth = s.DateOfBirth,
+        Gender = s.Gender,
+        PhotoUrl = null,
         SchoolName = s.School.Name,
+        SchoolCode = s.School.Code,
+        SchoolLogoUrl = null,
         ClassName = s.Class.Name,
         SessionName = s.Session.Name,
         HallTicketNo = s.AdmitCard?.HallTicketNo,
         ExamCenter = s.AdmitCard?.ExamCenter,
+        ExamCenterCode = s.AdmitCard?.ExamCenterCode,
         ExamCenterAddress = s.AdmitCard?.ExamCenterAddress,
         ExamDate = s.AdmitCard?.ExamDate,
         Instructions = s.AdmitCard?.Instructions,
         IsPublished = s.AdmitCard?.IsPublished ?? false,
-        PublishedDate = s.AdmitCard?.PublishedDate
+        PublishedDate = s.AdmitCard?.PublishedDate,
+        Subjects = subjectsByClass.TryGetValue(s.ClassId, out var subjects) ? subjects : []
     };
+
+    private static ExamResultDto MapExamResultListItem(
+        Student student,
+        IReadOnlyDictionary<Guid, List<ResultSubject>> linesByResult)
+    {
+        var result = student.ExamResult;
+        if (result is null)
+        {
+            return new ExamResultDto
+            {
+                StudentId = student.Id,
+                SchoolId = student.SchoolId,
+                EnrollmentNo = student.EnrollmentNo,
+                StudentName = student.FullName,
+                SchoolName = student.School.Name,
+                SchoolCode = student.School.Code,
+                ClassName = student.Class.Name,
+                SessionName = student.Session.Name
+            };
+        }
+
+        linesByResult.TryGetValue(result.Id, out var lines);
+        lines ??= [];
+
+        return new ExamResultDto
+        {
+            Id = result.Id,
+            StudentId = result.StudentId,
+            SchoolId = student.SchoolId,
+            EnrollmentNo = student.EnrollmentNo,
+            StudentName = student.FullName,
+            FatherName = student.FatherName,
+            MotherName = student.MotherName,
+            DateOfBirth = student.DateOfBirth,
+            Gender = student.Gender,
+            Nationality = string.IsNullOrWhiteSpace(student.Nationality) ? "INDIAN" : student.Nationality,
+            PhotoUrl = null,
+            SchoolName = student.School.Name,
+            SchoolCode = student.School.Code,
+            SchoolLogoUrl = null,
+            ClassName = student.Class.Name,
+            SessionName = student.Session.Name,
+            HallTicketNo = student.AdmitCard?.HallTicketNo,
+            ExamCenterCode = student.AdmitCard?.ExamCenterCode ?? student.School.Code,
+            ExamDate = student.AdmitCard?.ExamDate,
+            TotalMarks = result.TotalMarks,
+            ObtainedMarks = result.ObtainedMarks,
+            Percentage = result.Percentage,
+            Division = result.Division,
+            ResultStatus = result.ResultStatus,
+            IsPublished = result.IsPublished,
+            PublishedDate = result.PublishedDate,
+            Subjects = lines.Select(rs => new ResultSubjectDto
+            {
+                SubjectId = rs.SubjectId,
+                SubjectName = rs.Subject.Name,
+                SubjectCode = rs.Subject.Code,
+                MaxMarks = rs.MaxMarks,
+                TheoryMarks = rs.TheoryMarks,
+                PracticalMarks = rs.PracticalMarks,
+                ObtainedMarks = rs.ObtainedMarks,
+                Grade = rs.Grade
+            }).ToList()
+        };
+    }
 
     private async Task<ExamResultDto> MapExamResultAsync(ExamResult result, CancellationToken cancellationToken)
     {
@@ -688,11 +966,23 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         {
             Id = result.Id,
             StudentId = result.StudentId,
+            SchoolId = student.SchoolId,
             EnrollmentNo = student.EnrollmentNo,
             StudentName = student.FullName,
+            FatherName = student.FatherName,
+            MotherName = student.MotherName,
+            DateOfBirth = student.DateOfBirth,
+            Gender = student.Gender,
+            Nationality = string.IsNullOrWhiteSpace(student.Nationality) ? "INDIAN" : student.Nationality,
+            PhotoUrl = student.PhotoUrl,
             SchoolName = student.School.Name,
+            SchoolCode = student.School.Code,
+            SchoolLogoUrl = student.School.LogoUrl,
             ClassName = student.Class.Name,
             SessionName = student.Session.Name,
+            HallTicketNo = student.AdmitCard?.HallTicketNo,
+            ExamCenterCode = student.AdmitCard?.ExamCenterCode ?? student.School.Code,
+            ExamDate = student.AdmitCard?.ExamDate,
             TotalMarks = result.TotalMarks,
             ObtainedMarks = result.ObtainedMarks,
             Percentage = result.Percentage,
@@ -706,6 +996,8 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
                 SubjectName = rs.Subject.Name,
                 SubjectCode = rs.Subject.Code,
                 MaxMarks = rs.MaxMarks,
+                TheoryMarks = rs.TheoryMarks,
+                PracticalMarks = rs.PracticalMarks,
                 ObtainedMarks = rs.ObtainedMarks,
                 Grade = rs.Grade
             }).ToList()
@@ -752,7 +1044,8 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
             throw new AppException("Enrollment number already exists for this session.", 400);
     }
 
-    private static PublicAdmitCardDto MapPublicAdmitCard(Student student) => new()
+    private static PublicAdmitCardDto MapPublicAdmitCard(
+        Student student, IReadOnlyDictionary<Guid, List<AdmitCardSubjectDto>> subjectsByClass) => new()
     {
         EnrollmentNo = student.EnrollmentNo,
         StudentName = student.FullName,
@@ -761,6 +1054,7 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         Gender = student.Gender,
         SchoolName = student.School.Name,
         SchoolCode = student.School.Code,
+        SchoolLogoUrl = student.School.LogoUrl,
         SchoolAddress = student.School.Address,
         SchoolDistrict = student.School.District,
         SchoolState = student.School.State,
@@ -768,19 +1062,21 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         SessionName = student.Session.Name,
         HallTicketNo = student.AdmitCard!.HallTicketNo,
         ExamCenter = student.AdmitCard.ExamCenter,
+        ExamCenterCode = student.AdmitCard.ExamCenterCode,
         ExamCenterAddress = student.AdmitCard.ExamCenterAddress,
         ExamDate = student.AdmitCard.ExamDate,
         Instructions = student.AdmitCard.Instructions,
         DateOfBirth = student.DateOfBirth,
-        PhotoUrl = student.PhotoUrl
+        PhotoUrl = student.PhotoUrl,
+        Subjects = subjectsByClass.TryGetValue(student.ClassId, out var subjects) ? subjects : []
     };
 
     private static string CalculateDivision(decimal percentage) => percentage switch
     {
-        >= 60 => "First",
-        >= 45 => "Second",
-        >= 33 => "Third",
-        _ => "Fail"
+        >= 60 => "FIRST DIVISION",
+        >= 45 => "SECOND DIVISION",
+        >= 33 => "THIRD DIVISION",
+        _ => "FAIL"
     };
 
     private static CourseOfferingDto MapCourseOffering(CourseOffering c) => new()

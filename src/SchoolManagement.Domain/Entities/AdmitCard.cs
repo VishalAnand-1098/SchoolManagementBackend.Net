@@ -8,6 +8,7 @@ public class AdmitCard : BaseEntity
     public Guid SessionId { get; set; }
     public string? HallTicketNo { get; set; }
     public string? ExamCenter { get; set; }
+    public string? ExamCenterCode { get; set; }
     public string? ExamCenterAddress { get; set; }
     public DateOnly? ExamDate { get; set; }
     public string? Instructions { get; set; }

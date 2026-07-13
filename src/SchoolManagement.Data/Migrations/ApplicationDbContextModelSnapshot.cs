@@ -120,6 +120,10 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<string>("ExamCenterAddress")
                         .HasColumnType("text");
 
+                    b.Property<string>("ExamCenterCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<DateOnly?>("ExamDate")
                         .HasColumnType("date");
 
@@ -689,8 +693,14 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<decimal>("ObtainedMarks")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("PracticalMarks")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid>("SubjectId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("TheoryMarks")
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime?>("UpdatedDate")
                         .HasColumnType("timestamp with time zone");
@@ -736,6 +746,9 @@ namespace SchoolManagement.Data.Migrations
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("LogoUrl")
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -832,6 +845,10 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<string>("MotherName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("PhotoUrl")
                         .HasColumnType("text");

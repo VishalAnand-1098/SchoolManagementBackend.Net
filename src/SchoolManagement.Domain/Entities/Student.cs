@@ -11,6 +11,7 @@ public class Student : BaseEntity
     public string? MotherName { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
+    public string? Nationality { get; set; } = "INDIAN";
     public string? PhotoUrl { get; set; }
     public Guid SchoolId { get; set; }
     public Guid ClassId { get; set; }

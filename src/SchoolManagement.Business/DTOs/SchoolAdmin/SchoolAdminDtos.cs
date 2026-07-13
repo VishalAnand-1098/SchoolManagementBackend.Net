@@ -12,6 +12,8 @@ public class SchoolDto
     public string State { get; set; } = string.Empty;
     public string? ContactPhone { get; set; }
     public string? ContactEmail { get; set; }
+    public string? LogoUrl { get; set; }
+    public bool HasLogo { get; set; }
     public EntityStatus Status { get; set; }
 }
 
@@ -24,6 +26,7 @@ public class CreateUpdateSchoolDto
     public string State { get; set; } = string.Empty;
     public string? ContactPhone { get; set; }
     public string? ContactEmail { get; set; }
+    public string? LogoUrl { get; set; }
     public EntityStatus Status { get; set; } = EntityStatus.Active;
 }
 
@@ -94,6 +97,7 @@ public class StudentDto
     public string? MotherName { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
+    public string? Nationality { get; set; }
     public string? PhotoUrl { get; set; }
     public Guid SchoolId { get; set; }
     public string SchoolName { get; set; } = string.Empty;
@@ -106,6 +110,7 @@ public class StudentDto
     public bool AdmitCardPublished { get; set; }
     public bool HasResult { get; set; }
     public bool ResultPublished { get; set; }
+    public bool HasPhoto { get; set; }
 }
 
 public class CreateUpdateStudentDto
@@ -116,6 +121,7 @@ public class CreateUpdateStudentDto
     public string? MotherName { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
+    public string? Nationality { get; set; }
     public string? PhotoUrl { get; set; }
     public Guid SchoolId { get; set; }
     public Guid ClassId { get; set; }
@@ -131,22 +137,38 @@ public class StudentFilterParams
     public string? Search { get; set; }
 }
 
+public class AdmitCardSubjectDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+}
+
 public class AdmitCardDto
 {
     public Guid Id { get; set; }
     public Guid StudentId { get; set; }
+    public Guid SchoolId { get; set; }
     public string EnrollmentNo { get; set; } = string.Empty;
     public string StudentName { get; set; } = string.Empty;
+    public string? FatherName { get; set; }
+    public string? MotherName { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
+    public string? Gender { get; set; }
+    public string? PhotoUrl { get; set; }
     public string SchoolName { get; set; } = string.Empty;
+    public string SchoolCode { get; set; } = string.Empty;
+    public string? SchoolLogoUrl { get; set; }
     public string ClassName { get; set; } = string.Empty;
     public string SessionName { get; set; } = string.Empty;
     public string? HallTicketNo { get; set; }
     public string? ExamCenter { get; set; }
+    public string? ExamCenterCode { get; set; }
     public string? ExamCenterAddress { get; set; }
     public DateOnly? ExamDate { get; set; }
     public string? Instructions { get; set; }
     public bool IsPublished { get; set; }
     public DateTime? PublishedDate { get; set; }
+    public List<AdmitCardSubjectDto> Subjects { get; set; } = [];
 }
 
 public class CreateUpdateAdmitCardDto
@@ -154,9 +176,11 @@ public class CreateUpdateAdmitCardDto
     public Guid StudentId { get; set; }
     public string? HallTicketNo { get; set; }
     public string? ExamCenter { get; set; }
+    public string? ExamCenterCode { get; set; }
     public string? ExamCenterAddress { get; set; }
     public DateOnly? ExamDate { get; set; }
     public string? Instructions { get; set; }
+    public string? PhotoUrl { get; set; }
 }
 
 public class ResultSubjectDto
@@ -165,6 +189,8 @@ public class ResultSubjectDto
     public string SubjectName { get; set; } = string.Empty;
     public string SubjectCode { get; set; } = string.Empty;
     public int MaxMarks { get; set; }
+    public decimal? TheoryMarks { get; set; }
+    public decimal? PracticalMarks { get; set; }
     public decimal ObtainedMarks { get; set; }
     public string? Grade { get; set; }
 }
@@ -173,11 +199,23 @@ public class ExamResultDto
 {
     public Guid Id { get; set; }
     public Guid StudentId { get; set; }
+    public Guid SchoolId { get; set; }
     public string EnrollmentNo { get; set; } = string.Empty;
     public string StudentName { get; set; } = string.Empty;
+    public string? FatherName { get; set; }
+    public string? MotherName { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
+    public string? Gender { get; set; }
+    public string? Nationality { get; set; }
+    public string? PhotoUrl { get; set; }
     public string SchoolName { get; set; } = string.Empty;
+    public string SchoolCode { get; set; } = string.Empty;
+    public string? SchoolLogoUrl { get; set; }
     public string ClassName { get; set; } = string.Empty;
     public string SessionName { get; set; } = string.Empty;
+    public string? HallTicketNo { get; set; }
+    public string? ExamCenterCode { get; set; }
+    public DateOnly? ExamDate { get; set; }
     public decimal TotalMarks { get; set; }
     public decimal ObtainedMarks { get; set; }
     public decimal Percentage { get; set; }
@@ -198,6 +236,8 @@ public class CreateUpdateExamResultDto
 public class ResultSubjectInputDto
 {
     public Guid SubjectId { get; set; }
+    public decimal? TheoryMarks { get; set; }
+    public decimal? PracticalMarks { get; set; }
     public decimal ObtainedMarks { get; set; }
     public string? Grade { get; set; }
 }
@@ -238,6 +278,7 @@ public class PublicAdmitCardDto
     public string? Gender { get; set; }
     public string SchoolName { get; set; } = string.Empty;
     public string SchoolCode { get; set; } = string.Empty;
+    public string? SchoolLogoUrl { get; set; }
     public string? SchoolAddress { get; set; }
     public string? SchoolDistrict { get; set; }
     public string? SchoolState { get; set; }
@@ -245,11 +286,13 @@ public class PublicAdmitCardDto
     public string SessionName { get; set; } = string.Empty;
     public string? HallTicketNo { get; set; }
     public string? ExamCenter { get; set; }
+    public string? ExamCenterCode { get; set; }
     public string? ExamCenterAddress { get; set; }
     public DateOnly? ExamDate { get; set; }
     public string? Instructions { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string? PhotoUrl { get; set; }
+    public List<AdmitCardSubjectDto> Subjects { get; set; } = [];
 }
 
 public class CourseOfferingDto
@@ -293,9 +336,20 @@ public class PublicExamResultDto
 {
     public string EnrollmentNo { get; set; } = string.Empty;
     public string StudentName { get; set; } = string.Empty;
+    public string? FatherName { get; set; }
+    public string? MotherName { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
+    public string? Gender { get; set; }
+    public string? Nationality { get; set; }
+    public string? PhotoUrl { get; set; }
     public string SchoolName { get; set; } = string.Empty;
+    public string SchoolCode { get; set; } = string.Empty;
+    public string? SchoolLogoUrl { get; set; }
     public string ClassName { get; set; } = string.Empty;
     public string SessionName { get; set; } = string.Empty;
+    public string? HallTicketNo { get; set; }
+    public string? ExamCenterCode { get; set; }
+    public DateOnly? ExamDate { get; set; }
     public decimal TotalMarks { get; set; }
     public decimal ObtainedMarks { get; set; }
     public decimal Percentage { get; set; }

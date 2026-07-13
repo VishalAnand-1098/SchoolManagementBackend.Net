@@ -36,6 +36,7 @@ public class MappingProfile : AutoMapper.Profile
         CreateMap<CreateUpdateSubjectDto, Subject>();
         CreateMap<Student, StudentDto>();
         CreateMap<CreateUpdateStudentDto, Student>();
+        // PhotoUrl on DTO is applied to Student in the service, not AdmitCard
         CreateMap<CreateUpdateAdmitCardDto, AdmitCard>();
         CreateMap<CreateUpdateCourseOfferingDto, CourseOffering>();
     }

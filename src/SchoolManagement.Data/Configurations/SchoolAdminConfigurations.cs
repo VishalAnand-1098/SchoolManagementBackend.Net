@@ -16,6 +16,7 @@ public class SchoolConfiguration : IEntityTypeConfiguration<School>
         builder.Property(x => x.Address).HasMaxLength(500);
         builder.Property(x => x.District).HasMaxLength(100);
         builder.Property(x => x.State).HasMaxLength(100);
+        builder.Property(x => x.LogoUrl).HasColumnType("text");
         builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }
@@ -71,6 +72,7 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.Property(x => x.FatherName).HasMaxLength(200);
         builder.Property(x => x.MotherName).HasMaxLength(200);
         builder.Property(x => x.Gender).HasMaxLength(20);
+        builder.Property(x => x.Nationality).HasMaxLength(50);
         builder.HasOne(x => x.School).WithMany(s => s.Students).HasForeignKey(x => x.SchoolId);
         builder.HasOne(x => x.Class).WithMany(c => c.Students).HasForeignKey(x => x.ClassId);
         builder.HasOne(x => x.Session).WithMany(s => s.Students).HasForeignKey(x => x.SessionId);
@@ -87,6 +89,7 @@ public class AdmitCardConfiguration : IEntityTypeConfiguration<AdmitCard>
         builder.HasIndex(x => x.StudentId).IsUnique();
         builder.Property(x => x.HallTicketNo).HasMaxLength(50);
         builder.Property(x => x.ExamCenter).HasMaxLength(300);
+        builder.Property(x => x.ExamCenterCode).HasMaxLength(50);
         builder.HasOne(x => x.Student).WithOne(s => s.AdmitCard).HasForeignKey<AdmitCard>(x => x.StudentId);
         builder.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId);
         builder.HasQueryFilter(x => !x.IsDeleted);

@@ -7,6 +7,8 @@ public class ResultSubject : BaseEntity
     public Guid ExamResultId { get; set; }
     public Guid SubjectId { get; set; }
     public int MaxMarks { get; set; }
+    public decimal? TheoryMarks { get; set; }
+    public decimal? PracticalMarks { get; set; }
     public decimal ObtainedMarks { get; set; }
     public string? Grade { get; set; }
 

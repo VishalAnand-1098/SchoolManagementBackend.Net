@@ -20,6 +20,10 @@ public class SchoolAdminController(ISchoolAdminService schoolAdminService) : Con
     public async Task<ActionResult<ApiResponse<IReadOnlyList<SchoolDto>>>> GetSchools(CancellationToken cancellationToken)
         => Ok(ApiResponse<IReadOnlyList<SchoolDto>>.Ok(await schoolAdminService.GetSchoolsAsync(cancellationToken)));
 
+    [HttpGet("schools/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<SchoolDto>>> GetSchool(Guid id, CancellationToken cancellationToken)
+        => Ok(ApiResponse<SchoolDto>.Ok(await schoolAdminService.GetSchoolByIdAsync(id, cancellationToken)));
+
     [HttpPost("schools")]
     public async Task<ActionResult<ApiResponse<SchoolDto>>> CreateSchool(
         [FromBody] CreateUpdateSchoolDto dto, CancellationToken cancellationToken)

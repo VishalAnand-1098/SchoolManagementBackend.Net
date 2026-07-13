@@ -12,6 +12,7 @@ public class School : BaseEntity
     public string State { get; set; } = string.Empty;
     public string? ContactPhone { get; set; }
     public string? ContactEmail { get; set; }
+    public string? LogoUrl { get; set; }
     public EntityStatus Status { get; set; } = EntityStatus.Active;
 
     public ICollection<Student> Students { get; set; } = [];
