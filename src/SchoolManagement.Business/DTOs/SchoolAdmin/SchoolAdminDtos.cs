@@ -10,87 +10,75 @@ public class SchoolDto
     public string Address { get; set; } = string.Empty;
     public string District { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
-    public string? ContactPhone { get; set; }
     public string? ContactEmail { get; set; }
+    public string? DirectorName { get; set; }
+    public string? DirectorPhotoUrl { get; set; }
+    public string? DirectorPan { get; set; }
+    public bool HasDirectorPhoto { get; set; }
+    /// <summary>Used on admit/result cards; kept in sync with director photo when set.</summary>
     public string? LogoUrl { get; set; }
-    public bool HasLogo { get; set; }
     public EntityStatus Status { get; set; }
 }
 
 public class CreateUpdateSchoolDto
 {
     public string Name { get; set; } = string.Empty;
-    public string Code { get; set; } = string.Empty;
+    /// <summary>Optional on create (auto-generated). Ignored on update.</summary>
+    public string? Code { get; set; }
     public string Address { get; set; } = string.Empty;
     public string District { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
-    public string? ContactPhone { get; set; }
+    public string? DirectorName { get; set; }
+    public string? DirectorPhotoUrl { get; set; }
+    public string? DirectorPan { get; set; }
     public string? ContactEmail { get; set; }
-    public string? LogoUrl { get; set; }
-    public EntityStatus Status { get; set; } = EntityStatus.Active;
+
+    /// <summary>Login email for SchoolAdmin. Defaults to ContactEmail when empty.</summary>
+    public string? LoginEmail { get; set; }
+
+    /// <summary>Required when creating a school. Optional on update (blank = keep current).</summary>
+    public string? Password { get; set; }
 }
 
 public class AcademicSessionDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public int Year { get; set; }
-    public DateOnly StartDate { get; set; }
-    public DateOnly EndDate { get; set; }
-    public bool IsCurrent { get; set; }
-    public EntityStatus Status { get; set; }
 }
 
 public class CreateUpdateSessionDto
 {
     public string Name { get; set; } = string.Empty;
-    public int Year { get; set; }
-    public DateOnly StartDate { get; set; }
-    public DateOnly EndDate { get; set; }
-    public bool IsCurrent { get; set; }
-    public EntityStatus Status { get; set; } = EntityStatus.Active;
 }
 
 public class AcademicClassDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public string Code { get; set; } = string.Empty;
-    public int DisplayOrder { get; set; }
-    public EntityStatus Status { get; set; }
 }
 
 public class CreateUpdateClassDto
 {
     public string Name { get; set; } = string.Empty;
-    public string Code { get; set; } = string.Empty;
-    public int DisplayOrder { get; set; }
-    public EntityStatus Status { get; set; } = EntityStatus.Active;
 }
 
 public class SubjectDto
 {
     public Guid Id { get; set; }
-    public Guid ClassId { get; set; }
-    public string ClassName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
-    public int MaxMarks { get; set; }
-    public EntityStatus Status { get; set; }
 }
 
 public class CreateUpdateSubjectDto
 {
-    public Guid ClassId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
-    public int MaxMarks { get; set; } = 100;
-    public EntityStatus Status { get; set; } = EntityStatus.Active;
 }
 
 public class StudentDto
 {
     public Guid Id { get; set; }
+    public string AcknowledgementNo { get; set; } = string.Empty;
     public string EnrollmentNo { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string? FatherName { get; set; }
@@ -98,34 +86,42 @@ public class StudentDto
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public string? Nationality { get; set; }
+    public string? Address { get; set; }
     public string? PhotoUrl { get; set; }
     public Guid SchoolId { get; set; }
     public string SchoolName { get; set; } = string.Empty;
+    public string SchoolCode { get; set; } = string.Empty;
     public Guid ClassId { get; set; }
     public string ClassName { get; set; } = string.Empty;
     public Guid SessionId { get; set; }
     public string SessionName { get; set; } = string.Empty;
     public EntityStatus Status { get; set; }
+    public bool IsEnrolled => !string.IsNullOrWhiteSpace(EnrollmentNo);
     public bool HasAdmitCard { get; set; }
     public bool AdmitCardPublished { get; set; }
+    public string? RollNo { get; set; }
     public bool HasResult { get; set; }
     public bool ResultPublished { get; set; }
+    public string? ResultStatus { get; set; }
     public bool HasPhoto { get; set; }
+    public List<Guid> SubjectIds { get; set; } = [];
+    public List<AdmitCardSubjectDto> Subjects { get; set; } = [];
 }
 
 public class CreateUpdateStudentDto
 {
-    public string EnrollmentNo { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string? FatherName { get; set; }
     public string? MotherName { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public string? Nationality { get; set; }
+    public string? Address { get; set; }
     public string? PhotoUrl { get; set; }
     public Guid SchoolId { get; set; }
     public Guid ClassId { get; set; }
     public Guid SessionId { get; set; }
+    public List<Guid> SubjectIds { get; set; } = [];
     public EntityStatus Status { get; set; } = EntityStatus.Active;
 }
 
@@ -230,6 +226,8 @@ public class CreateUpdateExamResultDto
 {
     public Guid StudentId { get; set; }
     public string ResultStatus { get; set; } = "Pass";
+    public string? Division { get; set; }
+    public DateTime? DispatchDate { get; set; }
     public List<ResultSubjectInputDto> Subjects { get; set; } = [];
 }
 

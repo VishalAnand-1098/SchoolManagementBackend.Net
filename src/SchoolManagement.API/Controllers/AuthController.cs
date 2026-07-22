@@ -10,8 +10,13 @@ namespace SchoolManagement.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, ICaptchaService captchaService) : ControllerBase
 {
+    [HttpGet("captcha")]
+    [AllowAnonymous]
+    public ActionResult<ApiResponse<CaptchaChallengeDto>> GetCaptcha()
+        => Ok(ApiResponse<CaptchaChallengeDto>.Ok(captchaService.CreateChallenge()));
+
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<ApiResponse<AuthResponseDto>>> Login(

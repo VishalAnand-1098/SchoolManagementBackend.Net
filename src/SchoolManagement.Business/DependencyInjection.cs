@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ICmsService, CmsService>();
         services.AddScoped<ISchoolAdminService, SchoolAdminService>();
+        services.AddSingleton<ICaptchaService, CaptchaService>();
         return services;
     }
 }

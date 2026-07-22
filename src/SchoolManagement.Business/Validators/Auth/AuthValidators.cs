@@ -9,6 +9,8 @@ public class LoginRequestValidator : AbstractValidator<LoginRequestDto>
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress();
         RuleFor(x => x.Password).NotEmpty().MinimumLength(6);
+        RuleFor(x => x.CaptchaId).NotEmpty().WithMessage("Captcha is required.");
+        RuleFor(x => x.CaptchaAnswer).NotEmpty().WithMessage("Captcha answer is required.");
     }
 }
 

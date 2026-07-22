@@ -17,6 +17,9 @@ public class SchoolConfiguration : IEntityTypeConfiguration<School>
         builder.Property(x => x.District).HasMaxLength(100);
         builder.Property(x => x.State).HasMaxLength(100);
         builder.Property(x => x.LogoUrl).HasColumnType("text");
+        builder.Property(x => x.DirectorName).HasMaxLength(200);
+        builder.Property(x => x.DirectorPhotoUrl).HasColumnType("text");
+        builder.Property(x => x.DirectorPan).HasMaxLength(20);
         builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }
@@ -39,9 +42,8 @@ public class AcademicClassConfiguration : IEntityTypeConfiguration<AcademicClass
     {
         builder.ToTable("academic_classes");
         builder.HasKey(x => x.Id);
-        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => x.Name).IsUnique();
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.Code).HasMaxLength(20).IsRequired();
         builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }
@@ -52,10 +54,9 @@ public class SubjectConfiguration : IEntityTypeConfiguration<Subject>
     {
         builder.ToTable("subjects");
         builder.HasKey(x => x.Id);
-        builder.HasIndex(x => new { x.ClassId, x.Code }).IsUnique();
+        builder.HasIndex(x => x.Code).IsUnique();
         builder.Property(x => x.Name).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Code).HasMaxLength(20).IsRequired();
-        builder.HasOne(x => x.Class).WithMany(c => c.Subjects).HasForeignKey(x => x.ClassId);
         builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }
@@ -66,16 +67,35 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
     {
         builder.ToTable("students");
         builder.HasKey(x => x.Id);
-        builder.HasIndex(x => new { x.EnrollmentNo, x.SessionId }).IsUnique();
+        builder.HasIndex(x => x.AcknowledgementNo).IsUnique();
+        builder.HasIndex(x => new { x.EnrollmentNo, x.SessionId })
+            .IsUnique()
+            .HasFilter("\"EnrollmentNo\" <> ''");
+        builder.Property(x => x.AcknowledgementNo).HasMaxLength(30).IsRequired();
         builder.Property(x => x.EnrollmentNo).HasMaxLength(50).IsRequired();
         builder.Property(x => x.FullName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.FatherName).HasMaxLength(200);
         builder.Property(x => x.MotherName).HasMaxLength(200);
         builder.Property(x => x.Gender).HasMaxLength(20);
         builder.Property(x => x.Nationality).HasMaxLength(50);
+        builder.Property(x => x.Address).HasMaxLength(500);
+        builder.Property(x => x.PhotoUrl).HasColumnType("text");
         builder.HasOne(x => x.School).WithMany(s => s.Students).HasForeignKey(x => x.SchoolId);
         builder.HasOne(x => x.Class).WithMany(c => c.Students).HasForeignKey(x => x.ClassId);
         builder.HasOne(x => x.Session).WithMany(s => s.Students).HasForeignKey(x => x.SessionId);
+        builder.HasQueryFilter(x => !x.IsDeleted);
+    }
+}
+
+public class StudentSubjectConfiguration : IEntityTypeConfiguration<StudentSubject>
+{
+    public void Configure(EntityTypeBuilder<StudentSubject> builder)
+    {
+        builder.ToTable("student_subjects");
+        builder.HasKey(x => x.Id);
+        builder.HasIndex(x => new { x.StudentId, x.SubjectId }).IsUnique();
+        builder.HasOne(x => x.Student).WithMany(s => s.StudentSubjects).HasForeignKey(x => x.StudentId);
+        builder.HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId);
         builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }

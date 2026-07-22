@@ -28,16 +28,8 @@ namespace SchoolManagement.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("DisplayOrder")
-                        .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -55,7 +47,7 @@ namespace SchoolManagement.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("Name")
                         .IsUnique();
 
                     b.ToTable("academic_classes", (string)null);
@@ -72,9 +64,6 @@ namespace SchoolManagement.Data.Migrations
 
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
-
-                    b.Property<bool>("IsCurrent")
-                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -739,6 +728,17 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DirectorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DirectorPan")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DirectorPhotoUrl")
+                        .HasColumnType("text");
+
                     b.Property<string>("District")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -812,6 +812,15 @@ namespace SchoolManagement.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AcknowledgementNo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<Guid>("ClassId")
                         .HasColumnType("uuid");
 
@@ -867,6 +876,9 @@ namespace SchoolManagement.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AcknowledgementNo")
+                        .IsUnique();
+
                     b.HasIndex("ClassId");
 
                     b.HasIndex("SchoolId");
@@ -874,18 +886,47 @@ namespace SchoolManagement.Data.Migrations
                     b.HasIndex("SessionId");
 
                     b.HasIndex("EnrollmentNo", "SessionId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"EnrollmentNo\" <> ''");
 
                     b.ToTable("students", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolManagement.Domain.Entities.StudentSubject", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("StudentId", "SubjectId")
+                        .IsUnique();
+
+                    b.ToTable("student_subjects", (string)null);
                 });
 
             modelBuilder.Entity("SchoolManagement.Domain.Entities.Subject", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ClassId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -915,7 +956,7 @@ namespace SchoolManagement.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClassId", "Code")
+                    b.HasIndex("Code")
                         .IsUnique();
 
                     b.ToTable("subjects", (string)null);
@@ -1046,22 +1087,28 @@ namespace SchoolManagement.Data.Migrations
                     b.Navigation("Session");
                 });
 
-            modelBuilder.Entity("SchoolManagement.Domain.Entities.Subject", b =>
+            modelBuilder.Entity("SchoolManagement.Domain.Entities.StudentSubject", b =>
                 {
-                    b.HasOne("SchoolManagement.Domain.Entities.AcademicClass", "Class")
-                        .WithMany("Subjects")
-                        .HasForeignKey("ClassId")
+                    b.HasOne("SchoolManagement.Domain.Entities.Student", "Student")
+                        .WithMany("StudentSubjects")
+                        .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Class");
+                    b.HasOne("SchoolManagement.Domain.Entities.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Subject");
                 });
 
             modelBuilder.Entity("SchoolManagement.Domain.Entities.AcademicClass", b =>
                 {
                     b.Navigation("Students");
-
-                    b.Navigation("Subjects");
                 });
 
             modelBuilder.Entity("SchoolManagement.Domain.Entities.AcademicSession", b =>
@@ -1096,6 +1143,8 @@ namespace SchoolManagement.Data.Migrations
                     b.Navigation("AdmitCard");
 
                     b.Navigation("ExamResult");
+
+                    b.Navigation("StudentSubjects");
                 });
 #pragma warning restore 612, 618
         }

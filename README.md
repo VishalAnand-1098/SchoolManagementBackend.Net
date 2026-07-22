@@ -53,6 +53,20 @@ dotnet run --project src/SchoolManagement.API
 
 4. Open Swagger: `http://localhost:5070/swagger` (or `https://localhost:7263/swagger` with HTTPS profile)
 
+### Build fails with MSB3027 / file locked by SchoolManagement.API
+
+This is **not a code error**. The running API locks DLLs, so `dotnet build` cannot copy them.
+
+**Fix:** stop the API, then build again:
+
+```powershell
+Get-Process -Name "SchoolManagement.API" -ErrorAction SilentlyContinue | Stop-Process -Force
+dotnet build src/SchoolManagement.API/SchoolManagement.API.csproj
+dotnet run --project src/SchoolManagement.API
+```
+
+Or press `Ctrl+C` in the terminal where the API is running before building.
+
 ## Default Super Admin
 
 | Field    | Value                          |

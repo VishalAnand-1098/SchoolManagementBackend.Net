@@ -15,12 +15,16 @@ public class AuthService(
     IUnitOfWork unitOfWork,
     ITokenService tokenService,
     IMapper mapper,
+    ICaptchaService captchaService,
     IOptions<JwtSettings> jwtOptions) : IAuthService
 {
     private readonly JwtSettings _jwtSettings = jwtOptions.Value;
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
     {
+        if (!captchaService.Validate(request.CaptchaId, request.CaptchaAnswer))
+            throw new BadRequestException("Invalid or expired captcha. Please try again.");
+
         var user = await unitOfWork.Users.Query()
             .Include(u => u.UserRoles)
             .ThenInclude(ur => ur.Role)
@@ -35,6 +39,10 @@ public class AuthService(
         {
             throw new ForbiddenException("Your account is inactive. Contact administrator.");
         }
+
+        var roles = user.UserRoles.Select(ur => ur.Role.Name).ToList();
+        if (roles.Contains(AppRoles.PublicUser) && !roles.Contains(AppRoles.SuperAdmin) && !roles.Contains(AppRoles.SchoolAdmin))
+            throw new ForbiddenException("Public users cannot access the admin panel.");
 
         return await BuildAuthResponseAsync(user, cancellationToken);
     }

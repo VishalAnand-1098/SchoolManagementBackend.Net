@@ -25,7 +25,6 @@ public static class SchoolAdminSeeder
             Year = 2024,
             StartDate = new DateOnly(2024, 4, 1),
             EndDate = new DateOnly(2025, 3, 31),
-            IsCurrent = false,
             Status = EntityStatus.Active
         };
         var session2526 = new AcademicSession
@@ -34,19 +33,17 @@ public static class SchoolAdminSeeder
             Year = 2025,
             StartDate = new DateOnly(2025, 4, 1),
             EndDate = new DateOnly(2026, 3, 31),
-            IsCurrent = true,
             Status = EntityStatus.Active
         };
         await context.AcademicSessions.AddRangeAsync(session2425, session2526);
 
-        var secClass = new AcademicClass { Name = "Secondary", Code = "SEC", DisplayOrder = 1, Status = EntityStatus.Active };
-        var srClass = new AcademicClass { Name = "Senior Secondary", Code = "SRSEC", DisplayOrder = 2, Status = EntityStatus.Active };
+        var secClass = new AcademicClass { Name = "10th", Status = EntityStatus.Active };
+        var srClass = new AcademicClass { Name = "12th Science", Status = EntityStatus.Active };
         await context.AcademicClasses.AddRangeAsync(secClass, srClass);
         await context.SaveChangesAsync();
 
-        var secSubjects = CreateSecSubjects(secClass.Id);
-        var srSubjects = CreateSrSubjects(srClass.Id);
-        await context.Subjects.AddRangeAsync(secSubjects.Concat(srSubjects));
+        var subjects = CreateSubjects();
+        await context.Subjects.AddRangeAsync(subjects);
 
         var schools = new[]
         {
@@ -61,7 +58,7 @@ public static class SchoolAdminSeeder
         await context.Students.AddRangeAsync(students);
         await context.SaveChangesAsync();
 
-        await SeedExamDataForStudentsAsync(context, students, secSubjects, srSubjects, session2526);
+        await SeedExamDataForStudentsAsync(context, students, subjects, session2526);
         await SeedCoursesAsync(context);
         await SeedSampleAdmitCardAsync(context);
         await SeedSampleResultAsync(context);
@@ -73,28 +70,26 @@ public static class SchoolAdminSeeder
         if (await context.Students.AnyAsync(s => s.EnrollmentNo == "OS2025006"))
             return;
 
-        var session = await context.AcademicSessions.FirstOrDefaultAsync(s => s.IsCurrent)
-            ?? await context.AcademicSessions.OrderByDescending(s => s.Year).FirstAsync();
+        var session = await context.AcademicSessions.OrderByDescending(s => s.Year).FirstAsync();
         var schools = await context.Schools.OrderBy(s => s.Code).ToListAsync();
-        var secClass = await context.AcademicClasses.FirstAsync(c => c.Code == "SEC");
-        var srClass = await context.AcademicClasses.FirstAsync(c => c.Code == "SRSEC");
-        var secSubjects = await context.Subjects.Where(s => s.ClassId == secClass.Id).ToListAsync();
-        var srSubjects = await context.Subjects.Where(s => s.ClassId == srClass.Id).ToListAsync();
+        var secClass = await context.AcademicClasses.FirstAsync(c => c.Name == "10th" || c.Name == "Secondary");
+        var srClass = await context.AcademicClasses.FirstAsync(c => c.Name.Contains("12th") || c.Name.Contains("Senior"));
+        var allSubjects = await context.Subjects.OrderBy(s => s.Code).ToListAsync();
 
         var existing = await context.Students.Where(s => s.SessionId == session.Id).ToListAsync();
         var toAdd = new List<Student>();
 
         if (!existing.Any(s => s.EnrollmentNo == "OS2025004"))
         {
-            toAdd.Add(new Student { EnrollmentNo = "OS2025004", FullName = "Sneha Verma", FatherName = "Ravi Verma", MotherName = "Anita Verma", SchoolId = schools[0].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2008, 11, 8), Gender = "Female" });
+            toAdd.Add(new Student { AcknowledgementNo = "ACK10000004", EnrollmentNo = "OS2025004", FullName = "Sneha Verma", FatherName = "Ravi Verma", MotherName = "Anita Verma", SchoolId = schools[0].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2008, 11, 8), Gender = "Female" });
         }
         if (!existing.Any(s => s.EnrollmentNo == "OS2025005"))
         {
-            toAdd.Add(new Student { EnrollmentNo = "OS2025005", FullName = "Vikram Singh", FatherName = "Harish Singh", MotherName = "Meena Singh", SchoolId = schools[1].Id, ClassId = srClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2007, 3, 22), Gender = "Male" });
+            toAdd.Add(new Student { AcknowledgementNo = "ACK10000005", EnrollmentNo = "OS2025005", FullName = "Vikram Singh", FatherName = "Harish Singh", MotherName = "Meena Singh", SchoolId = schools[1].Id, ClassId = srClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2007, 3, 22), Gender = "Male" });
         }
         if (!existing.Any(s => s.EnrollmentNo == "OS2025006"))
         {
-            toAdd.Add(new Student { EnrollmentNo = "OS2025006", FullName = "Kavya Reddy", FatherName = "Suresh Reddy", MotherName = "Lakshmi Reddy", SchoolId = schools[2].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2009, 7, 14), Gender = "Female" });
+            toAdd.Add(new Student { AcknowledgementNo = "ACK10000006", EnrollmentNo = "OS2025006", FullName = "Kavya Reddy", FatherName = "Suresh Reddy", MotherName = "Lakshmi Reddy", SchoolId = schools[2].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2009, 7, 14), Gender = "Female" });
         }
 
         if (toAdd.Count > 0)
@@ -109,8 +104,7 @@ public static class SchoolAdminSeeder
             await EnsureAdmitCardAsync(context, student, session.Id);
             if (student.EnrollmentNo is "OS2025001" or "OS2025002" or "OS2025003" or "OS2025004")
             {
-                var subjects = student.ClassId == secClass.Id ? secSubjects : srSubjects;
-                await EnsureResultAsync(context, student, session.Id, subjects);
+                await EnsureResultAsync(context, student, session.Id, allSubjects.Take(5).ToList());
             }
         }
 
@@ -119,24 +113,23 @@ public static class SchoolAdminSeeder
 
     private static List<Student> CreateDemoStudents(School[] schools, AcademicClass secClass, AcademicClass srClass, AcademicSession session) =>
     [
-        new() { EnrollmentNo = "OS2025001", FullName = "Rahul Sharma", FatherName = "Amit Sharma", MotherName = "Sunita Sharma", SchoolId = schools[0].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2008, 5, 12), Gender = "Male" },
-        new() { EnrollmentNo = "OS2025002", FullName = "Priya Patel", FatherName = "Raj Patel", MotherName = "Neha Patel", SchoolId = schools[1].Id, ClassId = srClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2007, 8, 20), Gender = "Female" },
-        new() { EnrollmentNo = "OS2025003", FullName = "Amit Kumar", FatherName = "Suresh Kumar", MotherName = "Pooja Kumar", SchoolId = schools[2].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2009, 1, 3), Gender = "Male" },
-        new() { EnrollmentNo = "OS2025004", FullName = "Sneha Verma", FatherName = "Ravi Verma", MotherName = "Anita Verma", SchoolId = schools[0].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2008, 11, 8), Gender = "Female" },
-        new() { EnrollmentNo = "OS2025005", FullName = "Vikram Singh", FatherName = "Harish Singh", MotherName = "Meena Singh", SchoolId = schools[1].Id, ClassId = srClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2007, 3, 22), Gender = "Male" },
-        new() { EnrollmentNo = "OS2025006", FullName = "Kavya Reddy", FatherName = "Suresh Reddy", MotherName = "Lakshmi Reddy", SchoolId = schools[2].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2009, 7, 14), Gender = "Female" }
+        new() { AcknowledgementNo = "ACK10000001", EnrollmentNo = "OS2025001", FullName = "Rahul Sharma", FatherName = "Amit Sharma", MotherName = "Sunita Sharma", SchoolId = schools[0].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2008, 5, 12), Gender = "Male" },
+        new() { AcknowledgementNo = "ACK10000002", EnrollmentNo = "OS2025002", FullName = "Priya Patel", FatherName = "Raj Patel", MotherName = "Neha Patel", SchoolId = schools[1].Id, ClassId = srClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2007, 8, 20), Gender = "Female" },
+        new() { AcknowledgementNo = "ACK10000003", EnrollmentNo = "OS2025003", FullName = "Amit Kumar", FatherName = "Suresh Kumar", MotherName = "Pooja Kumar", SchoolId = schools[2].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2009, 1, 3), Gender = "Male" },
+        new() { AcknowledgementNo = "ACK10000004", EnrollmentNo = "OS2025004", FullName = "Sneha Verma", FatherName = "Ravi Verma", MotherName = "Anita Verma", SchoolId = schools[0].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2008, 11, 8), Gender = "Female" },
+        new() { AcknowledgementNo = "ACK10000005", EnrollmentNo = "OS2025005", FullName = "Vikram Singh", FatherName = "Harish Singh", MotherName = "Meena Singh", SchoolId = schools[1].Id, ClassId = srClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2007, 3, 22), Gender = "Male" },
+        new() { AcknowledgementNo = "ACK10000006", EnrollmentNo = "OS2025006", FullName = "Kavya Reddy", FatherName = "Suresh Reddy", MotherName = "Lakshmi Reddy", SchoolId = schools[2].Id, ClassId = secClass.Id, SessionId = session.Id, DateOfBirth = new DateOnly(2009, 7, 14), Gender = "Female" }
     ];
 
     private static async Task SeedExamDataForStudentsAsync(
-        ApplicationDbContext context, List<Student> students, Subject[] secSubjects, Subject[] srSubjects, AcademicSession session)
+        ApplicationDbContext context, List<Student> students, Subject[] subjects, AcademicSession session)
     {
         foreach (var student in students)
         {
             await EnsureAdmitCardAsync(context, student, session.Id);
             if (student.EnrollmentNo is "OS2025001" or "OS2025002" or "OS2025003" or "OS2025004")
             {
-                var subjects = student.EnrollmentNo is "OS2025002" or "OS2025005" ? srSubjects : secSubjects;
-                await EnsureResultAsync(context, student, session.Id, subjects);
+                await EnsureResultAsync(context, student, session.Id, subjects.Take(5).ToList());
             }
         }
         await context.SaveChangesAsync();
@@ -208,18 +201,17 @@ public static class SchoolAdminSeeder
             return;
         }
 
-        var session = await context.AcademicSessions.FirstOrDefaultAsync(s => s.IsCurrent)
-            ?? await context.AcademicSessions.OrderByDescending(s => s.Year).FirstOrDefaultAsync();
+        var session = await context.AcademicSessions.OrderByDescending(s => s.Year).FirstOrDefaultAsync();
         var school = await context.Schools.FirstOrDefaultAsync(s => s.Code == "DOS-001")
             ?? await context.Schools.OrderBy(s => s.Code).FirstOrDefaultAsync();
-        var secClass = await context.AcademicClasses.FirstOrDefaultAsync(c => c.Code == "SEC")
-            ?? await context.AcademicClasses.OrderBy(c => c.DisplayOrder).FirstOrDefaultAsync();
+        var secClass = await context.AcademicClasses.OrderBy(c => c.Name).FirstOrDefaultAsync();
 
         if (session is null || school is null || secClass is null)
             return;
 
         var student = new Student
         {
+            AcknowledgementNo = "ACK10102012",
             EnrollmentNo = enrollmentNo,
             FullName = "KUNDAN KUMAR THAKUR",
             FatherName = "SANJAY THAKUR",
@@ -295,23 +287,14 @@ public static class SchoolAdminSeeder
         }
     }
 
-    private static Subject[] CreateSecSubjects(Guid classId) =>
+    private static Subject[] CreateSubjects() =>
     [
-        new() { ClassId = classId, Name = "Hindi", Code = "205", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Mathematics", Code = "208", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Social Science", Code = "207", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Science", Code = "210", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Computer Science & Information Technology", Code = "202", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "English", Code = "201", MaxMarks = 100 }
-    ];
-
-    private static Subject[] CreateSrSubjects(Guid classId) =>
-    [
-        new() { ClassId = classId, Name = "English", Code = "301", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Physics", Code = "312", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Chemistry", Code = "313", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Biology", Code = "314", MaxMarks = 100 },
-        new() { ClassId = classId, Name = "Mathematics", Code = "311", MaxMarks = 100 }
+        new() { Name = "HINDI", Code = "201", MaxMarks = 100 },
+        new() { Name = "ENGLISH", Code = "202", MaxMarks = 100 },
+        new() { Name = "URDU", Code = "206", MaxMarks = 100 },
+        new() { Name = "MATHEMATICS", Code = "211", MaxMarks = 100 },
+        new() { Name = "SCIENCE", Code = "212", MaxMarks = 100 },
+        new() { Name = "SOCIAL SCIENCE", Code = "213", MaxMarks = 100 }
     ];
 
     /// <summary>
@@ -329,28 +312,10 @@ public static class SchoolAdminSeeder
         if (string.IsNullOrWhiteSpace(student.Nationality))
             student.Nationality = "INDIAN";
 
-        var secClassId = student.ClassId;
         var subjects = await context.Subjects
-            .Where(s => s.ClassId == secClassId && s.Status == EntityStatus.Active)
+            .Where(s => s.Status == EntityStatus.Active)
             .ToListAsync();
 
-        // Ensure CSIT exists for sample card fidelity
-        if (!subjects.Any(s => s.Code == "202" || s.Name.Contains("Computer")))
-        {
-            var cs = new Subject
-            {
-                ClassId = secClassId,
-                Name = "Computer Science & Information Technology",
-                Code = "202",
-                MaxMarks = 100,
-                Status = EntityStatus.Active
-            };
-            await context.Subjects.AddAsync(cs);
-            await context.SaveChangesAsync();
-            subjects.Add(cs);
-        }
-
-        // Prefer NIOS-style codes when present; otherwise use all class subjects
         Subject? Find(params string[] keys) =>
             subjects.FirstOrDefault(s => keys.Any(k =>
                 s.Code.Equals(k, StringComparison.OrdinalIgnoreCase) ||
@@ -358,12 +323,12 @@ public static class SchoolAdminSeeder
 
         var lines = new (Subject? Subject, decimal Theory, decimal? Practical, string Grade)[]
         {
-            (Find("205", "Hindi"), 66, null, "A"),
-            (Find("208", "Mathematics", "Math"), 76, null, "A"),
-            (Find("207", "Social"), 80, null, "A"),
-            (Find("210", "Science"), 75, null, "A"),
-            (Find("202", "Computer"), 42, 30m, "A"),
-            (Find("201", "English", "ENG"), 48, 30m, "A")
+            (Find("201", "Hindi"), 66, null, "A"),
+            (Find("211", "Mathematics", "Math"), 76, null, "A"),
+            (Find("213", "Social"), 80, null, "A"),
+            (Find("212", "Science"), 75, null, "A"),
+            (Find("206", "Urdu"), 42, 30m, "A"),
+            (Find("202", "English", "ENG"), 48, 30m, "A")
         };
 
         var valid = lines.Where(l => l.Subject is not null).ToList();

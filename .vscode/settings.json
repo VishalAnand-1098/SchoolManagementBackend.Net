@@ -1,0 +1,20 @@
+{
+  "dotrush.roslyn.projectOrSolutionFiles": [
+    "SchoolManagement.sln"
+  ],
+  "dotnet.defaultSolution": "SchoolManagement.sln",
+  "dotnet.preferCSharpExtension": false,
+  "dotnet.backgroundAnalysis.analyzerDiagnosticsScope": "openFiles",
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true
+  },
+  "files.watcherExclude": {
+    "**/bin/**": true,
+    "**/obj/**": true
+  },
+  "search.exclude": {
+    "**/bin": true,
+    "**/obj": true
+  }
+}

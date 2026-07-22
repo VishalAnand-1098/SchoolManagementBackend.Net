@@ -21,6 +21,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<AcademicClass> AcademicClasses => Set<AcademicClass>();
     public DbSet<Subject> Subjects => Set<Subject>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentSubject> StudentSubjects => Set<StudentSubject>();
     public DbSet<AdmitCard> AdmitCards => Set<AdmitCard>();
     public DbSet<ExamResult> ExamResults => Set<ExamResult>();
     public DbSet<ResultSubject> ResultSubjects => Set<ResultSubject>();

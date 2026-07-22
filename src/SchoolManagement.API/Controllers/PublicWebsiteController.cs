@@ -1,17 +1,22 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SchoolManagement.Business.DTOs.Auth;
 using SchoolManagement.Business.DTOs.Cms;
 using SchoolManagement.Business.DTOs.Common;
 using SchoolManagement.Business.DTOs.SchoolAdmin;
 using SchoolManagement.Business.Interfaces;
 using SchoolManagement.Domain.Enums;
+using SchoolManagement.Domain.Exceptions;
 
 namespace SchoolManagement.API.Controllers;
 
 [ApiController]
 [Route("api/public")]
 [AllowAnonymous]
-public class PublicWebsiteController(ICmsService cmsService, ISchoolAdminService schoolAdminService) : ControllerBase
+public class PublicWebsiteController(
+    ICmsService cmsService,
+    ISchoolAdminService schoolAdminService,
+    ICaptchaService captchaService) : ControllerBase
 {
     [HttpGet("home")]
     public async Task<ActionResult<ApiResponse<PublicHomeDto>>> GetHome(CancellationToken cancellationToken)
@@ -93,6 +98,18 @@ public class PublicWebsiteController(ICmsService cmsService, ISchoolAdminService
         return Ok(ApiResponse<PublicAdmitCardDto>.Ok(data));
     }
 
+    [HttpPost("admit-card")]
+    public async Task<ActionResult<ApiResponse<PublicAdmitCardDto>>> LookupAdmitCardWithCaptcha(
+        [FromBody] PublicLookupRequestDto request, CancellationToken cancellationToken)
+    {
+        EnsureCaptcha(request.CaptchaId, request.CaptchaAnswer);
+        var data = await schoolAdminService.LookupAdmitCardAsync(
+            request.EnrollmentNo, request.SessionId, request.SchoolId, cancellationToken);
+        if (data is null)
+            return NotFound(ApiResponse<PublicAdmitCardDto>.Fail("Admit card not found."));
+        return Ok(ApiResponse<PublicAdmitCardDto>.Ok(data));
+    }
+
     [HttpGet("result")]
     public async Task<ActionResult<ApiResponse<PublicExamResultDto>>> LookupResult(
         [FromQuery] string enrollmentNo, [FromQuery] Guid sessionId, [FromQuery] Guid? schoolId, CancellationToken cancellationToken)
@@ -101,6 +118,24 @@ public class PublicWebsiteController(ICmsService cmsService, ISchoolAdminService
         if (data is null)
             return NotFound(ApiResponse<PublicExamResultDto>.Fail("Result not found."));
         return Ok(ApiResponse<PublicExamResultDto>.Ok(data));
+    }
+
+    [HttpPost("result")]
+    public async Task<ActionResult<ApiResponse<PublicExamResultDto>>> LookupResultWithCaptcha(
+        [FromBody] PublicLookupRequestDto request, CancellationToken cancellationToken)
+    {
+        EnsureCaptcha(request.CaptchaId, request.CaptchaAnswer);
+        var data = await schoolAdminService.LookupExamResultAsync(
+            request.EnrollmentNo, request.SessionId, request.SchoolId, cancellationToken);
+        if (data is null)
+            return NotFound(ApiResponse<PublicExamResultDto>.Fail("Result not found."));
+        return Ok(ApiResponse<PublicExamResultDto>.Ok(data));
+    }
+
+    private void EnsureCaptcha(string captchaId, string captchaAnswer)
+    {
+        if (!captchaService.Validate(captchaId, captchaAnswer))
+            throw new BadRequestException("Invalid or expired captcha. Please try again.");
     }
 
     [HttpGet("courses")]
