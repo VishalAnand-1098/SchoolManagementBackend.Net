@@ -78,10 +78,34 @@ public class Program
             {
                 options.AddPolicy("FrontendPolicy", policy =>
                 {
-                    policy.WithOrigins(
-                            builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
-                            ?? new[] { "http://localhost:4200" })
-                        .AllowAnyHeader()
+                    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
+                        ?? new[] { "http://localhost:4200" };
+
+                    // Angular may use a non-default port (e.g. 57230) when 4200 is busy.
+                    if (builder.Environment.IsDevelopment())
+                    {
+                        policy.SetIsOriginAllowed(origin =>
+                        {
+                            if (string.IsNullOrWhiteSpace(origin))
+                            {
+                                return false;
+                            }
+
+                            if (allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
+                            {
+                                return true;
+                            }
+
+                            return Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                                && (uri.Host is "localhost" or "127.0.0.1");
+                        });
+                    }
+                    else
+                    {
+                        policy.WithOrigins(allowedOrigins);
+                    }
+
+                    policy.AllowAnyHeader()
                         .AllowAnyMethod()
                         .AllowCredentials();
                 });
