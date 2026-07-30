@@ -132,7 +132,11 @@ public class Program
                 c.RoutePrefix = "swagger";
             });
 
-            app.UseHttpsRedirection();
+            // Render terminates HTTPS; skip redirect to avoid broken API calls.
+            if (!app.Environment.IsProduction())
+            {
+                app.UseHttpsRedirection();
+            }
 
             app.UseCors("FrontendPolicy");
 
@@ -146,8 +150,7 @@ public class Program
             {
                 Console.WriteLine("------------------------------------------");
                 Console.WriteLine("Application Started Successfully");
-                Console.WriteLine("Swagger URL:");
-                Console.WriteLine("http://localhost:5070/swagger");
+                Console.WriteLine("Swagger URL: /swagger");
                 Console.WriteLine("------------------------------------------");
             });
 
