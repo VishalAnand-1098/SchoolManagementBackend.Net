@@ -18,6 +18,9 @@ public class Program
 
         try
         {
+            // Render free instances hit Linux inotify limits if config file watching is enabled.
+            Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
+
             var builder = WebApplication.CreateBuilder(args);
 
             builder.Host.UseSerilog((context, services, configuration) =>
