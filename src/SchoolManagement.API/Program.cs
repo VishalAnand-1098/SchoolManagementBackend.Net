@@ -78,8 +78,17 @@ public class Program
             {
                 options.AddPolicy("FrontendPolicy", policy =>
                 {
-                    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
-                        ?? new[] { "http://localhost:4200" };
+                    var allowedOrigins = (builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
+                            ?? Array.Empty<string>())
+                        .Where(o => !string.IsNullOrWhiteSpace(o))
+                        .Select(o => o.Trim().TrimEnd('/'))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+
+                    if (allowedOrigins.Length == 0)
+                    {
+                        allowedOrigins = ["http://localhost:4200", "https://s-chool-management-fe-angular.vercel.app"];
+                    }
 
                     // Angular may use a non-default port (e.g. 57230) when 4200 is busy.
                     if (builder.Environment.IsDevelopment())
@@ -111,10 +120,15 @@ public class Program
                 });
             });
 
+            // Render injects PORT; bind explicitly so health checks succeed.
+            var port = Environment.GetEnvironmentVariable("PORT") ?? "8080";
+            builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
             var app = builder.Build();
 
             Console.WriteLine("------------------------------------------");
             Console.WriteLine($"Environment : {app.Environment.EnvironmentName}");
+            Console.WriteLine($"Listening on : http://0.0.0.0:{port}");
             Console.WriteLine("------------------------------------------");
 
             await DbInitializer.SeedAsync(app.Services);
@@ -144,6 +158,14 @@ public class Program
 
             app.UseAuthorization();
 
+            app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+            app.MapGet("/", () => Results.Ok(new
+            {
+                service = "SchoolManagement API",
+                status = "running",
+                swagger = "/swagger"
+            }));
+
             app.MapControllers();
 
             app.Lifetime.ApplicationStarted.Register(() =>
@@ -151,6 +173,7 @@ public class Program
                 Console.WriteLine("------------------------------------------");
                 Console.WriteLine("Application Started Successfully");
                 Console.WriteLine("Swagger URL: /swagger");
+                Console.WriteLine("Health URL: /health");
                 Console.WriteLine("------------------------------------------");
             });
 
