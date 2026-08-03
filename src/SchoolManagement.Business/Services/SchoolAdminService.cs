@@ -401,8 +401,27 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         var code = dto.Code.Trim();
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(code))
             throw new BadRequestException("Subject name and code are required.");
-        if (await unitOfWork.Repository<Subject>().Query().AnyAsync(s => s.Code == code, cancellationToken))
-            throw new AppException("Subject code already exists.");
+
+        // The unique index on Code is not filtered by IsDeleted, so we must also
+        // consider soft-deleted subjects to avoid a database-level unique violation.
+        var existing = await unitOfWork.Repository<Subject>().Query()
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.Code == code, cancellationToken);
+
+        if (existing is not null && !existing.IsDeleted)
+            throw new AppException($"A subject with code '{code}' already exists.");
+
+        if (existing is not null)
+        {
+            // Re-activate a previously deleted subject that reused this code.
+            existing.IsDeleted = false;
+            existing.Name = name;
+            existing.MaxMarks = existing.MaxMarks <= 0 ? 100 : existing.MaxMarks;
+            existing.Status = EntityStatus.Active;
+            unitOfWork.Repository<Subject>().Update(existing);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return new SubjectDto { Id = existing.Id, Name = existing.Name, Code = existing.Code };
+        }
 
         var entity = new Subject
         {
@@ -425,8 +444,11 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
         var code = dto.Code.Trim();
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(code))
             throw new BadRequestException("Subject name and code are required.");
-        if (await unitOfWork.Repository<Subject>().Query().AnyAsync(s => s.Code == code && s.Id != id, cancellationToken))
-            throw new AppException("Subject code already exists.");
+        // Include soft-deleted rows since the unique index on Code covers them too.
+        if (await unitOfWork.Repository<Subject>().Query()
+                .IgnoreQueryFilters()
+                .AnyAsync(s => s.Code == code && s.Id != id, cancellationToken))
+            throw new AppException($"A subject with code '{code}' already exists.");
 
         entity.Name = name;
         entity.Code = code;
@@ -1015,7 +1037,7 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
     }
 
     public async Task<PublicAdmitCardDto?> LookupAdmitCardAsync(
-        string enrollmentNo, Guid sessionId, Guid? schoolId = null, CancellationToken cancellationToken = default)
+        string enrollmentNo, Guid? sessionId = null, Guid? schoolId = null, CancellationToken cancellationToken = default)
     {
         var query = unitOfWork.Repository<Student>().Query()
             .Include(s => s.School)
@@ -1024,12 +1046,16 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
             .Include(s => s.AdmitCard)
             .Where(s =>
                 s.EnrollmentNo == enrollmentNo &&
-                s.SessionId == sessionId &&
                 s.AdmitCard != null &&
                 s.AdmitCard.IsPublished);
 
+        if (sessionId.HasValue)
+            query = query.Where(s => s.SessionId == sessionId.Value);
+
         if (schoolId.HasValue)
             query = query.Where(s => s.SchoolId == schoolId.Value);
+
+        query = query.OrderByDescending(s => s.Session.StartDate);
 
         var student = await query.FirstOrDefaultAsync(cancellationToken);
 
@@ -1042,7 +1068,7 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
     }
 
     public async Task<PublicExamResultDto?> LookupExamResultAsync(
-        string enrollmentNo, Guid sessionId, Guid? schoolId = null, CancellationToken cancellationToken = default)
+        string enrollmentNo, Guid? sessionId = null, Guid? schoolId = null, CancellationToken cancellationToken = default)
     {
         var query = unitOfWork.Repository<Student>().Query()
             .Include(s => s.School)
@@ -1052,12 +1078,16 @@ public class SchoolAdminService(IUnitOfWork unitOfWork, IMapper mapper) : ISchoo
             .Include(s => s.ExamResult)!.ThenInclude(r => r!.Subjects).ThenInclude(rs => rs.Subject)
             .Where(s =>
                 s.EnrollmentNo == enrollmentNo &&
-                s.SessionId == sessionId &&
                 s.ExamResult != null &&
                 s.ExamResult.IsPublished);
 
+        if (sessionId.HasValue)
+            query = query.Where(s => s.SessionId == sessionId.Value);
+
         if (schoolId.HasValue)
             query = query.Where(s => s.SchoolId == schoolId.Value);
+
+        query = query.OrderByDescending(s => s.Session.StartDate);
 
         var student = await query.FirstOrDefaultAsync(cancellationToken);
 

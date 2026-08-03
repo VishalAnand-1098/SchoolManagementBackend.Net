@@ -54,7 +54,7 @@ public interface ISchoolAdminService
 
     Task<IReadOnlyList<PublicSessionDto>> GetPublicSessionsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PublicSchoolDto>> GetPublicSchoolsAsync(CancellationToken cancellationToken = default);
-    Task<PublicAdmitCardDto?> LookupAdmitCardAsync(string enrollmentNo, Guid sessionId, Guid? schoolId = null, CancellationToken cancellationToken = default);
-    Task<PublicExamResultDto?> LookupExamResultAsync(string enrollmentNo, Guid sessionId, Guid? schoolId = null, CancellationToken cancellationToken = default);
+    Task<PublicAdmitCardDto?> LookupAdmitCardAsync(string enrollmentNo, Guid? sessionId = null, Guid? schoolId = null, CancellationToken cancellationToken = default);
+    Task<PublicExamResultDto?> LookupExamResultAsync(string enrollmentNo, Guid? sessionId = null, Guid? schoolId = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PublicCourseOfferingDto>> GetPublicCourseOfferingsAsync(Guid? schoolId, CancellationToken cancellationToken = default);
 }

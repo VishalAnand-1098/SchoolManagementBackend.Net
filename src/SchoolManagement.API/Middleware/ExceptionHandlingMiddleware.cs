@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using SchoolManagement.Business.DTOs.Common;
 using SchoolManagement.Domain.Exceptions;
 
@@ -26,15 +27,19 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             AppException appEx => appEx.StatusCode,
             ValidationException => (int)HttpStatusCode.BadRequest,
+            DbUpdateException => (int)HttpStatusCode.Conflict,
             _ => (int)HttpStatusCode.InternalServerError
         };
 
         logger.LogError(exception, "Unhandled exception: {Message}", exception.Message);
 
-        var response = ApiResponse.Fail(
-            exception is AppException or ValidationException
-                ? exception.Message
-                : "An unexpected error occurred.");
+        var response = exception switch
+        {
+            AppException => ApiResponse.Fail(exception.Message),
+            DbUpdateException => ApiResponse.Fail(
+                "The record could not be saved. A record with the same unique value may already exist."),
+            _ => ApiResponse.Fail("An unexpected error occurred.")
+        };
 
         if (exception is ValidationException validationException)
         {

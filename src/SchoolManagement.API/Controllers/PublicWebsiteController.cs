@@ -90,7 +90,7 @@ public class PublicWebsiteController(
 
     [HttpGet("admit-card")]
     public async Task<ActionResult<ApiResponse<PublicAdmitCardDto>>> LookupAdmitCard(
-        [FromQuery] string enrollmentNo, [FromQuery] Guid sessionId, [FromQuery] Guid? schoolId, CancellationToken cancellationToken)
+        [FromQuery] string enrollmentNo, [FromQuery] Guid? sessionId, [FromQuery] Guid? schoolId, CancellationToken cancellationToken)
     {
         var data = await schoolAdminService.LookupAdmitCardAsync(enrollmentNo, sessionId, schoolId, cancellationToken);
         if (data is null)
@@ -103,8 +103,9 @@ public class PublicWebsiteController(
         [FromBody] PublicLookupRequestDto request, CancellationToken cancellationToken)
     {
         EnsureCaptcha(request.CaptchaId, request.CaptchaAnswer);
+        var sessionId = request.SessionId == Guid.Empty ? (Guid?)null : request.SessionId;
         var data = await schoolAdminService.LookupAdmitCardAsync(
-            request.EnrollmentNo, request.SessionId, request.SchoolId, cancellationToken);
+            request.EnrollmentNo, sessionId, request.SchoolId, cancellationToken);
         if (data is null)
             return NotFound(ApiResponse<PublicAdmitCardDto>.Fail("Admit card not found."));
         return Ok(ApiResponse<PublicAdmitCardDto>.Ok(data));
@@ -112,7 +113,7 @@ public class PublicWebsiteController(
 
     [HttpGet("result")]
     public async Task<ActionResult<ApiResponse<PublicExamResultDto>>> LookupResult(
-        [FromQuery] string enrollmentNo, [FromQuery] Guid sessionId, [FromQuery] Guid? schoolId, CancellationToken cancellationToken)
+        [FromQuery] string enrollmentNo, [FromQuery] Guid? sessionId, [FromQuery] Guid? schoolId, CancellationToken cancellationToken)
     {
         var data = await schoolAdminService.LookupExamResultAsync(enrollmentNo, sessionId, schoolId, cancellationToken);
         if (data is null)
@@ -125,8 +126,9 @@ public class PublicWebsiteController(
         [FromBody] PublicLookupRequestDto request, CancellationToken cancellationToken)
     {
         EnsureCaptcha(request.CaptchaId, request.CaptchaAnswer);
+        var sessionId = request.SessionId == Guid.Empty ? (Guid?)null : request.SessionId;
         var data = await schoolAdminService.LookupExamResultAsync(
-            request.EnrollmentNo, request.SessionId, request.SchoolId, cancellationToken);
+            request.EnrollmentNo, sessionId, request.SchoolId, cancellationToken);
         if (data is null)
             return NotFound(ApiResponse<PublicExamResultDto>.Fail("Result not found."));
         return Ok(ApiResponse<PublicExamResultDto>.Ok(data));
