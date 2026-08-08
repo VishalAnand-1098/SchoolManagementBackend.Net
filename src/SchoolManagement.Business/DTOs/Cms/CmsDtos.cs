@@ -164,7 +164,9 @@ public class MenuGroupDto
 public class PublicMenuDto
 {
     public List<MenuItemDto> TopLevel { get; set; } = [];
+    public MenuGroupDto AboutUs { get; set; } = new() { Label = "About Us" };
     public MenuGroupDto Programmes { get; set; } = new() { Label = "Programmes" };
+    public MenuGroupDto Counselling { get; set; } = new() { Label = "Counselling" };
     public MenuGroupDto AccreditedInstitution { get; set; } = new() { Label = "Accredited Institution" };
     public MenuGroupDto Download { get; set; } = new() { Label = "Download" };
     public MenuGroupDto QuickLinks { get; set; } = new() { Label = "Quick Links" };

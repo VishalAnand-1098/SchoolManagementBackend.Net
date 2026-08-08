@@ -7,7 +7,9 @@ public enum MenuGroup
     Programmes = 2,
     AccreditedInstitution = 3,
     Download = 4,
-    QuickLinks = 5
+    QuickLinks = 5,
+    AboutUs = 6,
+    Counselling = 7
 }
 
 public enum NoticeType

@@ -53,10 +53,20 @@ public class CmsService(IUnitOfWork unitOfWork, IMapper mapper) : ICmsService
         return new PublicMenuDto
         {
             TopLevel = MapMenuItems(pages, MenuGroup.TopLevel),
+            AboutUs = new MenuGroupDto
+            {
+                Label = "About Us",
+                Items = MapMenuItems(pages, MenuGroup.AboutUs)
+            },
             Programmes = new MenuGroupDto
             {
                 Label = "Programmes",
                 Items = MapMenuItems(pages, MenuGroup.Programmes)
+            },
+            Counselling = new MenuGroupDto
+            {
+                Label = "Counselling",
+                Items = MapMenuItems(pages, MenuGroup.Counselling)
             },
             AccreditedInstitution = new MenuGroupDto
             {
