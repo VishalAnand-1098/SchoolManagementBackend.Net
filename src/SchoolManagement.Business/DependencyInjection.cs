@@ -21,6 +21,11 @@ public static class DependencyInjection
         services.AddScoped<ICmsService, CmsService>();
         services.AddScoped<ISchoolAdminService, SchoolAdminService>();
         services.AddSingleton<ICaptchaService, CaptchaService>();
+
+        // Pragyan International University website
+        services.AddScoped<IPragyanAdminService, Services.Pragyan.PragyanAdminService>();
+        services.AddScoped<IPragyanStudentService, Services.Pragyan.PragyanStudentService>();
+        services.AddScoped<IPragyanContactService, Services.Pragyan.PragyanContactService>();
         return services;
     }
 }

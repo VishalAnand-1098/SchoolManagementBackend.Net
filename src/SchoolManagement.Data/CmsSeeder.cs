@@ -95,12 +95,20 @@ public static class CmsSeeder
     /// </summary>
     private static async Task SyncMenuStructureAsync(ApplicationDbContext context)
     {
-        var existing = await context.CmsPages.ToListAsync();
+        // Include soft-deleted rows: the unique slug index still covers them,
+        // so re-inserting a deleted slug would violate IX_cms_pages_Slug.
+        var all = await context.CmsPages.IgnoreQueryFilters().ToListAsync();
+        var deletedSlugs = new HashSet<string>(all.Where(p => p.IsDeleted).Select(p => p.Slug), StringComparer.OrdinalIgnoreCase);
+        var existing = all.Where(p => !p.IsDeleted).ToList();
         var bySlug = existing.ToDictionary(p => p.Slug, StringComparer.OrdinalIgnoreCase);
         var desired = DesiredPages();
 
         foreach (var page in desired)
         {
+            // Respect pages an admin deliberately deleted; don't resurrect them.
+            if (deletedSlugs.Contains(page.Slug))
+                continue;
+
             if (bySlug.TryGetValue(page.Slug, out var current))
             {
                 current.Title = page.Title;

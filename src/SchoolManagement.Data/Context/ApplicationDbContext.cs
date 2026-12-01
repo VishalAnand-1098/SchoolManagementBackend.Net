@@ -27,6 +27,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ResultSubject> ResultSubjects => Set<ResultSubject>();
     public DbSet<CourseOffering> CourseOfferings => Set<CourseOffering>();
 
+    // Pragyan International University website (separate tables)
+    public DbSet<Domain.Entities.Pragyan.PragyanAdmin> PragyanAdmins => Set<Domain.Entities.Pragyan.PragyanAdmin>();
+    public DbSet<Domain.Entities.Pragyan.PragyanStudent> PragyanStudents => Set<Domain.Entities.Pragyan.PragyanStudent>();
+    public DbSet<Domain.Entities.Pragyan.PragyanContactMessage> PragyanContactMessages => Set<Domain.Entities.Pragyan.PragyanContactMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

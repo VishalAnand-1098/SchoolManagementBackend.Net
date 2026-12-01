@@ -17,6 +17,9 @@ public static class DbInitializer
 
         await context.Database.MigrateAsync();
 
+        // Pragyan website data is independent of the open-schooling seed below.
+        await PragyanSeeder.SeedPragyanAsync(context);
+
         if (await context.Roles.AnyAsync())
         {
             await CmsSeeder.SeedCmsAsync(context);

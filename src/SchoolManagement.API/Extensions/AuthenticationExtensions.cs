@@ -30,6 +30,22 @@ public static class AuthenticationExtensions
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
                 ClockSkew = TimeSpan.Zero
             };
+        })
+        // Pragyan website: same key/issuer but its own audience, so tokens of one site
+        // are rejected by the other site's APIs.
+        .AddJwtBearer(SchoolManagement.Domain.Enums.AppRoles.PragyanScheme, options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtSettings.Issuer,
+                ValidAudience = SchoolManagement.Business.Services.Pragyan.PragyanJwt.Audience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
+                ClockSkew = TimeSpan.Zero
+            };
         });
 
         services.AddAuthorization();
