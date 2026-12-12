@@ -145,6 +145,7 @@ public class PragyanResultRequestDto
 public class PragyanResultDto
 {
     public string StudentName { get; set; } = string.Empty;
+    public string? FatherName { get; set; }
     public string EnrollmentNo { get; set; } = string.Empty;
     public string RollNo { get; set; } = string.Empty;
     public string Course { get; set; } = string.Empty;

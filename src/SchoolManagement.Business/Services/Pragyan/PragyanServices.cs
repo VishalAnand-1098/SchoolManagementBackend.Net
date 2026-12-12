@@ -231,6 +231,7 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         return new PragyanResultDto
         {
             StudentName = s.StudentName,
+            FatherName = s.FatherName,
             EnrollmentNo = s.EnrollmentNo,
             RollNo = s.RollNo!,
             Course = s.Course,
