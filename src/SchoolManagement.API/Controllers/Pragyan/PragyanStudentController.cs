@@ -39,6 +39,23 @@ public class PragyanStudentController(IPragyanStudentService studentService) : C
         return Ok(ApiResponse.Ok("Student deleted."));
     }
 
+    /// <summary>Mark a student's enrollment as verified / not verified.</summary>
+    [HttpPatch("{id:guid}/enrollment-verification")]
+    public async Task<ActionResult<ApiResponse<PragyanStudentDto>>> SetEnrollmentVerified(
+        Guid id, [FromQuery] bool verified, CancellationToken ct)
+        => Ok(ApiResponse<PragyanStudentDto>.Ok(
+            await studentService.SetEnrollmentVerifiedAsync(id, verified, ct),
+            verified ? "Enrollment verified." : "Enrollment marked as not verified."));
+
+    // ---------- Public: Enrollment Verification page ----------
+
+    /// <summary>Verify an enrollment by Enrollment No. + Date of Birth + captcha (captcha from result/captcha).</summary>
+    [HttpPost("verify-enrollment")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<PragyanEnrollmentVerificationDto>>> VerifyEnrollment(
+        [FromBody] PragyanEnrollmentVerifyRequestDto request, CancellationToken ct)
+        => Ok(ApiResponse<PragyanEnrollmentVerificationDto>.Ok(await studentService.VerifyEnrollmentAsync(request, ct)));
+
     // ---------- Public: Examination Result page ----------
 
     /// <summary>New captcha for the public result lookup.</summary>

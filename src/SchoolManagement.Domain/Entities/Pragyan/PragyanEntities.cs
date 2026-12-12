@@ -45,6 +45,10 @@ public class PragyanStudent : BaseEntity
     public int? ObtainedMarks { get; set; }
     public string? Division { get; set; }
 
+    // Enrollment verification (public Enrollment Verification page shows "Verified" only when true)
+    public bool EnrollmentVerified { get; set; }
+    public DateTime? EnrollmentVerifiedAt { get; set; }
+
     /// <summary>Passport photo as a data URL (data:image/jpeg;base64,...), resized by the admin panel.</summary>
     public string? PhotoData { get; set; }
 }

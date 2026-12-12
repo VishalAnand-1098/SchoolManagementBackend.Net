@@ -21,6 +21,10 @@ public interface IPragyanStudentService
     // Public examination result lookup
     PragyanCaptchaDto CreateResultCaptcha();
     Task<PragyanResultDto> GetResultAsync(PragyanResultRequestDto request, CancellationToken ct);
+
+    // Enrollment verification
+    Task<PragyanStudentDto> SetEnrollmentVerifiedAsync(Guid id, bool verified, CancellationToken ct);
+    Task<PragyanEnrollmentVerificationDto> VerifyEnrollmentAsync(PragyanEnrollmentVerifyRequestDto request, CancellationToken ct);
 }
 
 public interface IPragyanContactService

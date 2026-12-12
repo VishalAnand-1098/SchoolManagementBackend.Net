@@ -76,6 +76,8 @@ public class PragyanStudentDto
     public int? ObtainedMarks { get; set; }
     public string? Division { get; set; }
     public bool HasPhoto { get; set; }
+    public bool EnrollmentVerified { get; set; }
+    public DateTime? EnrollmentVerifiedAt { get; set; }
     /// <summary>Only filled when a single student is requested (not in lists).</summary>
     public string? PhotoData { get; set; }
     public DateTime CreatedDate { get; set; }
@@ -115,6 +117,8 @@ public class PragyanStudentUpsertDto
     [Range(0, 100000, ErrorMessage = "Obtained marks cannot be negative.")] public int? ObtainedMarks { get; set; }
     [MaxLength(50)] public string? Division { get; set; }
 
+    public bool EnrollmentVerified { get; set; }
+
     /// <summary>data:image/jpeg|png|webp;base64,... (max ~300 KB). Null removes the photo.</summary>
     [MaxLength(PragyanLimits.MaxPhotoDataLength, ErrorMessage = "Photo is too large. Please use a smaller image.")]
     public string? PhotoData { get; set; }
@@ -140,6 +144,24 @@ public class PragyanResultRequestDto
     [Required] public DateTime? DateOfBirth { get; set; }
     [Required] public string CaptchaId { get; set; } = string.Empty;
     [Required, MaxLength(10)] public string CaptchaAnswer { get; set; } = string.Empty;
+}
+
+public class PragyanEnrollmentVerifyRequestDto
+{
+    [Required, MaxLength(50)] public string EnrollmentNo { get; set; } = string.Empty;
+    [Required] public DateTime? DateOfBirth { get; set; }
+    [Required] public string CaptchaId { get; set; } = string.Empty;
+    [Required, MaxLength(10)] public string CaptchaAnswer { get; set; } = string.Empty;
+}
+
+public class PragyanEnrollmentVerificationDto
+{
+    public string StudentName { get; set; } = string.Empty;
+    public string EnrollmentNo { get; set; } = string.Empty;
+    public string Course { get; set; } = string.Empty;
+    /// <summary>The student's Session, e.g. 2024–2025.</summary>
+    public string? AcademicYear { get; set; }
+    public DateTime? VerifiedAt { get; set; }
 }
 
 public class PragyanResultDto

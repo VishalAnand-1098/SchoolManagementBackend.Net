@@ -759,6 +759,12 @@ namespace SchoolManagement.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<bool>("EnrollmentVerified")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("EnrollmentVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Examination")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

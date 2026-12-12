@@ -244,6 +244,46 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         };
     }
 
+    public async Task<PragyanStudentDto> SetEnrollmentVerifiedAsync(Guid id, bool verified, CancellationToken ct)
+    {
+        var entity = await Students.GetByIdAsync(id, ct) ?? throw new NotFoundException("Student not found.");
+        SetVerified(entity, verified);
+        Students.Update(entity);
+        await uow.SaveChangesAsync(ct);
+        return ToDto(entity);
+    }
+
+    public async Task<PragyanEnrollmentVerificationDto> VerifyEnrollmentAsync(PragyanEnrollmentVerifyRequestDto r, CancellationToken ct)
+    {
+        if (!PragyanCaptcha.Validate(r.CaptchaId, r.CaptchaAnswer))
+            throw new BadRequestException("Captcha does not match. Please try again with the new captcha.");
+
+        var enrollment = r.EnrollmentNo.Trim().ToUpperInvariant();
+        var dob = DateTime.SpecifyKind(r.DateOfBirth!.Value.Date, DateTimeKind.Utc);
+        var s = await Students.Query().FirstOrDefaultAsync(x => x.EnrollmentNo == enrollment && x.DateOfBirth == dob, ct);
+
+        if (s is null)
+            throw new NotFoundException("No enrollment record found for the details entered. Please check your Enrollment No. and Date of Birth.");
+        if (!s.EnrollmentVerified)
+            throw new NotFoundException("This enrollment has not been verified yet. Please contact the University office.");
+
+        return new PragyanEnrollmentVerificationDto
+        {
+            StudentName = s.StudentName,
+            EnrollmentNo = s.EnrollmentNo,
+            Course = s.Course,
+            AcademicYear = s.Session,
+            VerifiedAt = s.EnrollmentVerifiedAt
+        };
+    }
+
+    private static void SetVerified(PragyanStudent e, bool verified)
+    {
+        if (verified && !e.EnrollmentVerified) e.EnrollmentVerifiedAt = DateTime.UtcNow;
+        if (!verified) e.EnrollmentVerifiedAt = null;
+        e.EnrollmentVerified = verified;
+    }
+
     private async Task EnsureEnrollmentUniqueAsync(string enrollmentNo, Guid? excludeId, CancellationToken ct)
     {
         var no = enrollmentNo.Trim().ToUpperInvariant();
@@ -286,6 +326,7 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         e.ObtainedMarks = d.ObtainedMarks;
         e.Division = Clean(d.Division);
         e.PhotoData = Clean(d.PhotoData);
+        SetVerified(e, d.EnrollmentVerified);
     }
 
     internal static PragyanStudentDto ToDto(PragyanStudent s, bool includePhoto = false) => new()
@@ -318,6 +359,8 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         ObtainedMarks = s.ObtainedMarks,
         Division = s.Division,
         HasPhoto = !string.IsNullOrEmpty(s.PhotoData),
+        EnrollmentVerified = s.EnrollmentVerified,
+        EnrollmentVerifiedAt = s.EnrollmentVerifiedAt,
         PhotoData = includePhoto ? s.PhotoData : null,
         CreatedDate = s.CreatedDate,
         UpdatedDate = s.UpdatedDate
