@@ -746,6 +746,10 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<DateTime?>("DateOfBirth")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Division")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -754,6 +758,10 @@ namespace SchoolManagement.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Examination")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("FatherName")
                         .HasMaxLength(200)
@@ -766,6 +774,9 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("MaximumMarks")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Mobile")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -774,6 +785,12 @@ namespace SchoolManagement.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int?>("ObtainedMarks")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PhotoData")
+                        .HasColumnType("text");
+
                     b.Property<string>("Pincode")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
@@ -781,6 +798,10 @@ namespace SchoolManagement.Data.Migrations
                     b.Property<string>("Remarks")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("ResultStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("RollNo")
                         .HasMaxLength(50)

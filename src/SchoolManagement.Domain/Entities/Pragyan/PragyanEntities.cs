@@ -37,6 +37,16 @@ public class PragyanStudent : BaseEntity
     public DateTime? AdmissionDate { get; set; }
     public string Status { get; set; } = "Active";
     public string? Remarks { get; set; }
+
+    // Examination result (shown on the public Examination Result page once ResultStatus is set)
+    public string? Examination { get; set; }
+    public string? ResultStatus { get; set; }
+    public int? MaximumMarks { get; set; }
+    public int? ObtainedMarks { get; set; }
+    public string? Division { get; set; }
+
+    /// <summary>Passport photo as a data URL (data:image/jpeg;base64,...), resized by the admin panel.</summary>
+    public string? PhotoData { get; set; }
 }
 
 /// <summary>Enquiry submitted from the Pragyan "Contact Us" page.</summary>

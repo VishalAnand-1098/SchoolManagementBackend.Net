@@ -17,6 +17,10 @@ public interface IPragyanStudentService
     Task<PragyanStudentDto> CreateStudentAsync(PragyanStudentUpsertDto dto, CancellationToken ct);
     Task<PragyanStudentDto> UpdateStudentAsync(Guid id, PragyanStudentUpsertDto dto, CancellationToken ct);
     Task DeleteStudentAsync(Guid id, CancellationToken ct);
+
+    // Public examination result lookup
+    PragyanCaptchaDto CreateResultCaptcha();
+    Task<PragyanResultDto> GetResultAsync(PragyanResultRequestDto request, CancellationToken ct);
 }
 
 public interface IPragyanContactService

@@ -38,4 +38,19 @@ public class PragyanStudentController(IPragyanStudentService studentService) : C
         await studentService.DeleteStudentAsync(id, ct);
         return Ok(ApiResponse.Ok("Student deleted."));
     }
+
+    // ---------- Public: Examination Result page ----------
+
+    /// <summary>New captcha for the public result lookup.</summary>
+    [HttpGet("result/captcha")]
+    [AllowAnonymous]
+    public ActionResult<ApiResponse<PragyanCaptchaDto>> ResultCaptcha()
+        => Ok(ApiResponse<PragyanCaptchaDto>.Ok(studentService.CreateResultCaptcha()));
+
+    /// <summary>Student result by Enrollment No. + Roll No. + Date of Birth + captcha.</summary>
+    [HttpPost("result")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<PragyanResultDto>>> Result(
+        [FromBody] PragyanResultRequestDto request, CancellationToken ct)
+        => Ok(ApiResponse<PragyanResultDto>.Ok(await studentService.GetResultAsync(request, ct)));
 }

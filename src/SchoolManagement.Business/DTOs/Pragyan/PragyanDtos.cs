@@ -70,6 +70,14 @@ public class PragyanStudentDto
     public DateTime? AdmissionDate { get; set; }
     public string Status { get; set; } = "Active";
     public string? Remarks { get; set; }
+    public string? Examination { get; set; }
+    public string? ResultStatus { get; set; }
+    public int? MaximumMarks { get; set; }
+    public int? ObtainedMarks { get; set; }
+    public string? Division { get; set; }
+    public bool HasPhoto { get; set; }
+    /// <summary>Only filled when a single student is requested (not in lists).</summary>
+    public string? PhotoData { get; set; }
     public DateTime CreatedDate { get; set; }
     public DateTime? UpdatedDate { get; set; }
 }
@@ -99,6 +107,53 @@ public class PragyanStudentUpsertDto
     public DateTime? AdmissionDate { get; set; }
     [Required, MaxLength(30)] public string Status { get; set; } = "Active";
     [MaxLength(1000)] public string? Remarks { get; set; }
+
+    // Examination result
+    [MaxLength(200)] public string? Examination { get; set; }
+    [MaxLength(30)] public string? ResultStatus { get; set; }
+    [Range(1, 100000, ErrorMessage = "Maximum marks must be greater than 0.")] public int? MaximumMarks { get; set; }
+    [Range(0, 100000, ErrorMessage = "Obtained marks cannot be negative.")] public int? ObtainedMarks { get; set; }
+    [MaxLength(50)] public string? Division { get; set; }
+
+    /// <summary>data:image/jpeg|png|webp;base64,... (max ~300 KB). Null removes the photo.</summary>
+    [MaxLength(PragyanLimits.MaxPhotoDataLength, ErrorMessage = "Photo is too large. Please use a smaller image.")]
+    public string? PhotoData { get; set; }
+}
+
+public static class PragyanLimits
+{
+    public const int MaxPhotoDataLength = 400_000;
+}
+
+// ---------- Public examination result lookup ----------
+public class PragyanCaptchaDto
+{
+    public string CaptchaId { get; set; } = string.Empty;
+    /// <summary>SVG image as a data URL.</summary>
+    public string Image { get; set; } = string.Empty;
+}
+
+public class PragyanResultRequestDto
+{
+    [Required, MaxLength(50)] public string EnrollmentNo { get; set; } = string.Empty;
+    [Required, MaxLength(50)] public string RollNo { get; set; } = string.Empty;
+    [Required] public DateTime? DateOfBirth { get; set; }
+    [Required] public string CaptchaId { get; set; } = string.Empty;
+    [Required, MaxLength(10)] public string CaptchaAnswer { get; set; } = string.Empty;
+}
+
+public class PragyanResultDto
+{
+    public string StudentName { get; set; } = string.Empty;
+    public string EnrollmentNo { get; set; } = string.Empty;
+    public string RollNo { get; set; } = string.Empty;
+    public string Course { get; set; } = string.Empty;
+    public string? Examination { get; set; }
+    public string ResultStatus { get; set; } = string.Empty;
+    public int? MaximumMarks { get; set; }
+    public int? ObtainedMarks { get; set; }
+    public string? Division { get; set; }
+    public string? PhotoData { get; set; }
 }
 
 public class PragyanStudentQuery

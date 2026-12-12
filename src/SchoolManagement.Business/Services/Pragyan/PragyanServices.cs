@@ -85,7 +85,7 @@ public class PragyanAdminService(IUnitOfWork uow, IOptions<JwtSettings> jwtOptio
             TotalEnquiries = await messages.CountAsync(ct),
             UnreadEnquiries = await messages.CountAsync(m => !m.IsRead, ct),
             StudentsByCourse = byCourse.Select(x => new PragyanCountDto(x.Key, x.Count)).ToList(),
-            RecentStudents = recent.Select(PragyanStudentService.ToDto).ToList()
+            RecentStudents = recent.Select(s => PragyanStudentService.ToDto(s)).ToList()
         };
     }
 
@@ -137,6 +137,7 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
             query = query.Where(s =>
                 s.StudentName.ToLower().Contains(term) ||
                 s.EnrollmentNo.ToLower().Contains(term) ||
+                s.Course.ToLower().Contains(term) ||
                 (s.RollNo != null && s.RollNo.ToLower().Contains(term)) ||
                 (s.Mobile != null && s.Mobile.Contains(term)) ||
                 (s.FatherName != null && s.FatherName.ToLower().Contains(term)));
@@ -155,7 +156,7 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
 
         return new PragyanPagedResult<PragyanStudentDto>
         {
-            Items = items.Select(ToDto).ToList(),
+            Items = items.Select(s => ToDto(s)).ToList(),
             TotalCount = total,
             Page = page,
             PageSize = pageSize
@@ -163,26 +164,28 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
     }
 
     public async Task<PragyanStudentDto> GetStudentAsync(Guid id, CancellationToken ct)
-        => ToDto(await Students.GetByIdAsync(id, ct) ?? throw new NotFoundException("Student not found."));
+        => ToDto(await Students.GetByIdAsync(id, ct) ?? throw new NotFoundException("Student not found."), includePhoto: true);
 
     public async Task<PragyanStudentDto> CreateStudentAsync(PragyanStudentUpsertDto dto, CancellationToken ct)
     {
+        Validate(dto);
         await EnsureEnrollmentUniqueAsync(dto.EnrollmentNo, null, ct);
         var entity = new PragyanStudent();
         Apply(entity, dto);
         await Students.AddAsync(entity, ct);
         await uow.SaveChangesAsync(ct);
-        return ToDto(entity);
+        return ToDto(entity, includePhoto: true);
     }
 
     public async Task<PragyanStudentDto> UpdateStudentAsync(Guid id, PragyanStudentUpsertDto dto, CancellationToken ct)
     {
         var entity = await Students.GetByIdAsync(id, ct) ?? throw new NotFoundException("Student not found.");
+        Validate(dto);
         await EnsureEnrollmentUniqueAsync(dto.EnrollmentNo, id, ct);
         Apply(entity, dto);
         Students.Update(entity);
         await uow.SaveChangesAsync(ct);
-        return ToDto(entity);
+        return ToDto(entity, includePhoto: true);
     }
 
     public async Task DeleteStudentAsync(Guid id, CancellationToken ct)
@@ -191,6 +194,53 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         entity.IsDeleted = true;
         Students.Update(entity);
         await uow.SaveChangesAsync(ct);
+    }
+
+    private static readonly string[] PhotoPrefixes =
+        ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"];
+
+    private static void Validate(PragyanStudentUpsertDto d)
+    {
+        if (d.ObtainedMarks.HasValue && d.MaximumMarks.HasValue && d.ObtainedMarks > d.MaximumMarks)
+            throw new BadRequestException("Obtained marks cannot be more than maximum marks.");
+        if (!string.IsNullOrEmpty(d.PhotoData) && !PhotoPrefixes.Any(p => d.PhotoData.StartsWith(p, StringComparison.Ordinal)))
+            throw new BadRequestException("Photo must be a JPG, PNG or WEBP image.");
+    }
+
+    public PragyanCaptchaDto CreateResultCaptcha() => PragyanCaptcha.Create();
+
+    public async Task<PragyanResultDto> GetResultAsync(PragyanResultRequestDto r, CancellationToken ct)
+    {
+        if (!PragyanCaptcha.Validate(r.CaptchaId, r.CaptchaAnswer))
+            throw new BadRequestException("Captcha does not match. Please try again with the new captcha.");
+
+        var enrollment = r.EnrollmentNo.Trim().ToUpperInvariant();
+        var roll = r.RollNo.Trim().ToUpper();
+        var dob = DateTime.SpecifyKind(r.DateOfBirth!.Value.Date, DateTimeKind.Utc);
+
+        var s = await Students.Query().FirstOrDefaultAsync(x =>
+            x.EnrollmentNo == enrollment &&
+            x.RollNo != null && x.RollNo.ToUpper() == roll &&
+            x.DateOfBirth == dob, ct);
+
+        if (s is null)
+            throw new NotFoundException("No record found for the details entered. Please check your Enrollment No., Roll No. and Date of Birth.");
+        if (string.IsNullOrWhiteSpace(s.ResultStatus))
+            throw new NotFoundException("Your result has not been declared yet. Please check again later.");
+
+        return new PragyanResultDto
+        {
+            StudentName = s.StudentName,
+            EnrollmentNo = s.EnrollmentNo,
+            RollNo = s.RollNo!,
+            Course = s.Course,
+            Examination = s.Examination,
+            ResultStatus = s.ResultStatus,
+            MaximumMarks = s.MaximumMarks,
+            ObtainedMarks = s.ObtainedMarks,
+            Division = s.Division,
+            PhotoData = s.PhotoData
+        };
     }
 
     private async Task EnsureEnrollmentUniqueAsync(string enrollmentNo, Guid? excludeId, CancellationToken ct)
@@ -229,9 +279,15 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         e.AdmissionDate = Utc(d.AdmissionDate);
         e.Status = d.Status.Trim();
         e.Remarks = Clean(d.Remarks);
+        e.Examination = Clean(d.Examination);
+        e.ResultStatus = Clean(d.ResultStatus)?.ToUpperInvariant();
+        e.MaximumMarks = d.MaximumMarks;
+        e.ObtainedMarks = d.ObtainedMarks;
+        e.Division = Clean(d.Division);
+        e.PhotoData = Clean(d.PhotoData);
     }
 
-    internal static PragyanStudentDto ToDto(PragyanStudent s) => new()
+    internal static PragyanStudentDto ToDto(PragyanStudent s, bool includePhoto = false) => new()
     {
         Id = s.Id,
         EnrollmentNo = s.EnrollmentNo,
@@ -255,6 +311,13 @@ public class PragyanStudentService(IUnitOfWork uow) : IPragyanStudentService
         AdmissionDate = s.AdmissionDate,
         Status = s.Status,
         Remarks = s.Remarks,
+        Examination = s.Examination,
+        ResultStatus = s.ResultStatus,
+        MaximumMarks = s.MaximumMarks,
+        ObtainedMarks = s.ObtainedMarks,
+        Division = s.Division,
+        HasPhoto = !string.IsNullOrEmpty(s.PhotoData),
+        PhotoData = includePhoto ? s.PhotoData : null,
         CreatedDate = s.CreatedDate,
         UpdatedDate = s.UpdatedDate
     };

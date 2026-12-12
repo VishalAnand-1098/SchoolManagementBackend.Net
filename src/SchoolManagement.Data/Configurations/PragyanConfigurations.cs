@@ -46,6 +46,10 @@ public class PragyanStudentConfiguration : IEntityTypeConfiguration<PragyanStude
         builder.Property(x => x.Semester).HasMaxLength(20);
         builder.Property(x => x.Status).HasMaxLength(30).IsRequired();
         builder.Property(x => x.Remarks).HasMaxLength(1000);
+        builder.Property(x => x.Examination).HasMaxLength(200);
+        builder.Property(x => x.ResultStatus).HasMaxLength(30);
+        builder.Property(x => x.Division).HasMaxLength(50);
+        builder.Property(x => x.PhotoData).HasColumnType("text");
         builder.HasQueryFilter(x => !x.IsDeleted);
     }
 }
